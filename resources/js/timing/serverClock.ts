@@ -3,9 +3,9 @@ import { bestSample, sampleOffset, type ClockSample } from './clockSync';
 import { parseRaceTimestamp } from '../raceTime';
 
 /**
- * One shared estimate of the server clock for the whole page. Every tap is
- * stamped with serverNowMs(), never the device's own wall clock, so a phone
- * whose clock is a few seconds off still records correct times.
+ * One shared estimate of the server clock for the current document. Rendered
+ * timestamps may come from cached HTML and are only a display fallback.
+ * Official taps require a successful /time sample in this document.
  */
 const samples: ClockSample[] = [];
 let pageOffsetMs: number | null = null;
@@ -27,7 +27,7 @@ if (typeof window !== 'undefined') {
 
 const localNow = () => performance.timeOrigin + performance.now();
 
-/** Fallback before the first /time sample: the server time the page was rendered with. */
+/** Display-only fallback before the first /time sample. */
 export function seedServerClock(serverNowIso: string | null | undefined): void {
   if (!serverNowIso || samples.length) return;
   const server = parseRaceTimestamp(serverNowIso);
@@ -37,6 +37,13 @@ export function seedServerClock(serverNowIso: string | null | undefined): void {
 export function serverNowMs(): number {
   const best = bestSample(samples, localNow());
   return localNow() + (best?.offsetMs ?? pageOffsetMs ?? 0);
+}
+
+/** Returns null until this live document has measured the server clock. */
+export function sampledServerNowMs(): number | null {
+  const local = localNow();
+  const best = bestSample(samples, local);
+  return best ? local + best.offsetMs : null;
 }
 
 export async function sampleServerClock(): Promise<void> {

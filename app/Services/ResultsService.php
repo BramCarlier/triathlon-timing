@@ -4,9 +4,14 @@ namespace App\Services;
 
 use App\Enums\CheckpointKind;
 use App\Enums\EntryStatus;
+use App\Enums\TimingSource;
 use App\Enums\TimingStatus;
+use App\Models\Checkpoint;
+use App\Models\Entry;
 use App\Models\Race;
+use App\Models\TimingRecord;
 use App\Support\ResultsCache;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class ResultsService
@@ -151,6 +156,59 @@ class ResultsService
                 'finished' => (bool) $finish && $registered,
             ];
         })->sortBy(fn ($row) => $row['finished'] ? ($row['total_ms'] ?? PHP_INT_MAX) : PHP_INT_MAX)->values()->all();
+    }
+
+    /** Organizer-only review; independent of public result filters and rankings. */
+    public function publicationReview(Race $race): array
+    {
+        $checkpoints = Checkpoint::query()
+            ->where('race_id', $race->id)
+            ->where('is_active', true)
+            ->where('kind', '!=', CheckpointKind::Start->value)
+            ->orderBy('sequence')
+            ->get();
+        $entries = Entry::query()->where('race_id', $race->id)->orderBy('id')->with(['members.athlete', 'timings'])->get();
+
+        return $entries->map(function (Entry $entry) use ($checkpoints) {
+            /** @var Collection<int, TimingRecord> $timings */
+            $timings = $entry->timings;
+            $active = $timings->filter(fn (TimingRecord $timing) => $timing->getRawOriginal('status') === TimingStatus::Recorded->value)->keyBy('checkpoint_id');
+            $finished = $checkpoints->contains(fn (Checkpoint $checkpoint) => $checkpoint->getRawOriginal('kind') === CheckpointKind::Finish->value
+                && $active->has($checkpoint->id));
+            $missing = [];
+            $outOfOrder = [];
+            $previous = null;
+            foreach ($checkpoints as $checkpoint) {
+                $timing = $active->get($checkpoint->id);
+                if (! $timing) {
+                    if ($finished && $entry->isRegistered() && $checkpoint->is_required && $checkpoint->getRawOriginal('kind') !== CheckpointKind::Finish->value) {
+                        $missing[] = $checkpoint->name;
+                    }
+
+                    continue;
+                }
+
+                if ($previous !== null && $timing->elapsed_ms < $previous) {
+                    $outOfOrder[] = $checkpoint->name;
+                }
+                $previous = max($previous ?? 0, $timing->elapsed_ms);
+            }
+
+            $corrections = $timings->filter(fn (TimingRecord $timing) => $timing->getRawOriginal('source') === TimingSource::Manual->value
+                || $timing->getRawOriginal('status') === TimingStatus::Voided->value)->count();
+
+            return [
+                'entry_id' => $entry->id,
+                'bib' => $entry->bib_number,
+                'name' => $entry->displayName(),
+                'automatic_dnf' => $entry->isAutomaticDnf(),
+                'missing' => $missing,
+                'out_of_order' => $outOfOrder,
+                'corrections' => $corrections,
+            ];
+        })->filter(fn ($row) => $row['automatic_dnf'] || $row['missing'] || $row['out_of_order'] || $row['corrections'])
+            ->values()
+            ->all();
     }
 
     private function latestIndex(array $row): ?int
