@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 
 async function login(page: Page) {
@@ -80,6 +81,25 @@ test('a tap without signal is kept with its time, can be undone, and uploads lat
   await expect(timer.getByRole('status').filter({ hasText: 'saved on this device' })).toBeVisible();
   await expect(timer.getByText('1 taps waiting to upload', { exact: true })).toBeVisible();
   const queuedTime = (await timer.locator('li').filter({ hasText: 'Offline Finisher' }).locator('.tabular').innerText()).trim();
+
+  // Export is explicit and strips names, link tokens and replay identifiers.
+  const downloadEvent = timer.waitForEvent('download');
+  await timer.getByRole('button', { name: 'Download pending taps for recovery', exact: true }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toMatch(/^race-\d+-pending-taps\.json$/);
+  const recovery = JSON.parse(await readFile(await download.path(), 'utf8'));
+  expect(recovery).toEqual({
+    version: 1,
+    race_id: expect.any(Number),
+    taps: [
+      {
+        entry_id: expect.any(Number),
+        checkpoint_id: expect.any(Number),
+        observed_at: expect.any(String),
+        elapsed_ms: expect.any(Number),
+      },
+    ],
+  });
 
   // The saved tap survives a reload and keeps the selected checkpoint.
   await timer.reload();
