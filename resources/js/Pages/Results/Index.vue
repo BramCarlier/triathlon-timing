@@ -133,7 +133,9 @@ useRaceRefresh(() => ['race', 'results', 'categories', 'publicationReview']);
           <strong>{{ row.bib ? `#${row.bib} · ` : '' }}{{ row.name }}</strong>
           <div v-if="row.automatic_dnf">{{ $t('Automatically marked DNF') }}</div>
           <div v-if="row.missing.length">{{ $t('Missing required checkpoints') }}: {{ row.missing.map(cp => $t(cp)).join(', ') }}</div>
-          <div v-if="row.out_of_order.length">{{ $t('Times out of checkpoint order') }}: {{ row.out_of_order.map(cp => $t(cp)).join(', ') }}</div>
+          <div v-if="row.out_of_order.length">
+            {{ $t('Times out of checkpoint order') }}: {{ row.out_of_order.map(cp => $t(cp)).join(', ') }}
+          </div>
           <div v-if="row.corrections">{{ $t('Recorded corrections or voids: :count', { count: row.corrections }) }}</div>
         </li>
       </ul>

@@ -200,7 +200,9 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', keepAwake));
               <li>{{ selectedCheckpoint ? $t(selectedCheckpoint.name) : $t('Choose your checkpoint') }}</li>
               <li>{{ clockQuality === 'synced' ? $t('Server clock sampled') : $t('Waiting for a server clock sample') }}</li>
               <li>
-                {{ cachedPage ? $t('An offline page copy is stored') : $t('Offline page not confirmed. Reload while online and check again.') }}
+                {{
+                  cachedPage ? $t('An offline page copy is stored') : $t('Offline page not confirmed. Reload while online and check again.')
+                }}
               </li>
             </ul>
             <button type="button" class="btn-secondary mt-2" @click="checkDevice">{{ $t('Check again') }}</button>
