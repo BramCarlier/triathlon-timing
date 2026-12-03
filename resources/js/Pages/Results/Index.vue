@@ -35,6 +35,15 @@ const props = defineProps<{
   results: Row[];
   categories: string[];
   filters: { type?: string; category?: string; status?: string };
+  publicationReview?: Array<{
+    entry_id: number;
+    bib: string | null;
+    name: string;
+    automatic_dnf: boolean;
+    missing: string[];
+    out_of_order: string[];
+    corrections: number;
+  }> | null;
   publicMode?: boolean;
   pdfUrl?: string;
 }>();
@@ -89,7 +98,7 @@ onMounted(() => {
   }, 15000);
 });
 onBeforeUnmount(() => window.clearInterval(rotation));
-useRaceRefresh(() => ['race', 'results', 'categories']);
+useRaceRefresh(() => ['race', 'results', 'categories', 'publicationReview']);
 </script>
 <template>
   <Head :title="`${race.name} · ${$t('Results')}`" />
@@ -115,6 +124,21 @@ useRaceRefresh(() => ['race', 'results', 'categories']);
       </div>
     </div>
     <p v-if="screenError" role="status" class="mb-4 text-warning">{{ screenError }}</p>
+    <details v-if="publicationReview && !publicMode && !display" class="panel-pad mb-4">
+      <summary class="cursor-pointer font-semibold">{{ $t('Review before posting results') }} ({{ publicationReview.length }})</summary>
+      <p class="mt-2 text-sm muted">{{ $t('Ask each checkpoint to confirm that its phones have no pending taps before publishing.') }}</p>
+      <p v-if="!publicationReview.length" class="mt-2 text-sm">{{ $t('No timing exceptions found in the records on the server.') }}</p>
+      <ul v-else class="mt-2 divide-y divide-outline">
+        <li v-for="row in publicationReview" :key="row.entry_id" class="py-2 text-sm">
+          <strong>{{ row.bib ? `#${row.bib} · ` : '' }}{{ row.name }}</strong>
+          <div v-if="row.automatic_dnf">{{ $t('Automatically marked DNF') }}</div>
+          <div v-if="row.missing.length">{{ $t('Missing required checkpoints') }}: {{ row.missing.map(cp => $t(cp)).join(', ') }}</div>
+          <div v-if="row.out_of_order.length">{{ $t('Times out of checkpoint order') }}: {{ row.out_of_order.map(cp => $t(cp)).join(', ') }}</div>
+          <div v-if="row.corrections">{{ $t('Recorded corrections or voids: :count', { count: row.corrections }) }}</div>
+        </li>
+      </ul>
+    </details>
+
     <section v-show="!display" class="panel-pad mb-4 grid gap-3 sm:grid-cols-3" :aria-label="$t('Result filters')">
       <label class="label">
         {{ $t('Participant type') }}
