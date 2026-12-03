@@ -1002,5 +1002,8 @@
   "Missing required checkpoints": "Ontbrekende verplichte controlepunten",
   "Times out of checkpoint order": "Tijden buiten de volgorde van de controlepunten",
   "Recorded corrections or voids: :count": "Geregistreerde correcties of ongeldig gemaakte tijden: :count",
-  "Anyone with the link will be able to view participant names and results. Review timing exceptions and confirm every checkpoint has uploaded its taps first.": "Iedereen met de link kan namen en resultaten bekijken. Controleer eerst de afwijkingen en laat elk controlepunt bevestigen dat alle tijden doorgestuurd zijn."
+  "Anyone with the link will be able to view participant names and results. Review timing exceptions and confirm every checkpoint has uploaded its taps first.": "Iedereen met de link kan namen en resultaten bekijken. Controleer eerst de afwijkingen en laat elk controlepunt bevestigen dat alle tijden doorgestuurd zijn.",
+  "Tap not recorded. Use the backup stopwatch and write down the bib, checkpoint and time.": "Niet geregistreerd. Gebruik de reservestopwatch en noteer het startnummer, het controlepunt en de tijd.",
+  "Race clock not verified on this page": "Wedstrijdklok niet geverifieerd op deze pagina",
+  "Until the server clock reconnects, use a backup stopwatch and write down the bib, checkpoint and time. Give those notes to the Organizer; do not re-tap missed times.": "Gebruik een reservestopwatch en noteer het startnummer, het controlepunt en de tijd tot de serverklok weer verbonden is. Bezorg die notities aan de organisator; tik gemiste tijden niet opnieuw in."
 }

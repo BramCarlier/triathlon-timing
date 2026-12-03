@@ -75,6 +75,7 @@ test('a tap without signal is kept with its time, can be undone, and uploads lat
   const timer = await context.newPage();
   await timer.goto(link);
   await timer.getByRole('dialog', { name: 'Choose a checkpoint' }).getByRole('button', { name: 'Finish', exact: true }).click();
+  await expect(timer.getByRole('timer')).toBeVisible();
 
   await context.route('**/race/*/timings', route => route.abort());
   await timer.getByRole('button', { name: /Offline Finisher.*Tap/ }).click();
@@ -126,10 +127,71 @@ test('the tapping phone can undo a mistaken tap', async ({ page, browser }) => {
   const timer = await context.newPage();
   await timer.goto(link);
   await timer.getByRole('dialog', { name: 'Choose a checkpoint' }).getByRole('button', { name: 'T1 (Bike Start)', exact: true }).click();
+  await expect(timer.getByRole('timer')).toBeVisible();
   await timer.getByRole('button', { name: /Mistaken Runner.*Tap/ }).click();
   await expect(timer.getByRole('status').filter({ hasText: 'recorded at' })).toBeVisible();
   await timer.getByRole('button', { name: /^Undo/ }).click();
   await expect(timer.getByRole('status')).toContainText('Mistaken Runner removed from T1 (Bike Start).');
   await expect(timer.getByRole('button', { name: /Mistaken Runner.*Tap/ })).toBeEnabled();
+  await context.close();
+});
+
+test('a fully offline cached reload preserves trusted taps and rejects new uncalibrated ones', async ({ page, browser }) => {
+  const link = await startedRace(page, 'Cached clock rehearsal', 'Cached Runner');
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const timer = await context.newPage();
+  await timer.goto(link);
+  await timer.getByRole('dialog', { name: 'Choose a checkpoint' }).getByRole('button', { name: 'Swim Exit', exact: true }).click();
+  await expect.poll(() => timer.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await timer.reload();
+  await expect.poll(() => timer.evaluate(async () => !!(await caches.match(location.pathname)))).toBe(true);
+  await expect(timer.getByRole('timer')).toBeVisible();
+
+  await context.setOffline(true);
+  await expect.poll(() => timer.evaluate(() => navigator.onLine)).toBe(false);
+  await timer.getByRole('button', { name: /Cached Runner.*Tap/ }).click();
+  await expect(timer.getByText('1 taps waiting to upload', { exact: true })).toBeVisible();
+
+  const cached = await timer.reload();
+  expect(cached?.fromServiceWorker()).toBe(true);
+  await expect.poll(() => timer.evaluate(() => navigator.onLine)).toBe(false);
+  await expect(timer.getByRole('alert')).toContainText('Race clock not verified on this page');
+  await expect(timer.getByRole('timer')).toHaveCount(0);
+
+  await timer.getByRole('button', { name: /Recording at Swim Exit/ }).click();
+  await timer.getByRole('dialog', { name: 'Choose a checkpoint' }).getByRole('button', { name: 'T1 (Bike Start)', exact: true }).click();
+  await timer.getByRole('button', { name: /Cached Runner.*Tap/ }).click();
+  await expect(timer.getByRole('status').filter({ hasText: 'Tap not recorded' })).toContainText('Use the backup stopwatch');
+  await expect(timer.getByRole('button', { name: /Cached Runner.*Tap/ })).toBeEnabled();
+
+  const upload = timer.waitForRequest(request => request.url().endsWith('/timings') && request.method() === 'POST');
+  await context.setOffline(false);
+  await upload;
+  await expect(timer.getByRole('button', { name: 'Download pending taps for recovery', exact: true })).toHaveCount(0);
+  await expect(timer.getByRole('timer')).toBeVisible();
+  await timer.getByRole('button', { name: 'Latest times', exact: true }).click();
+  const result = timer.getByRole('listitem').filter({ hasText: 'Cached Runner' });
+  await expect(result).toHaveCount(1);
+  await expect(result).toContainText('Swim Exit');
+  await context.close();
+});
+
+test('a connected browser with no server clock cannot send or queue an uncalibrated tap', async ({ page, browser }) => {
+  const link = await startedRace(page, 'No internet rehearsal', 'Uncalibrated Runner');
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  let attemptedWrites = 0;
+  await context.route('**/time', route => route.abort());
+  await context.route('**/race/*/timings', route => {
+    attemptedWrites += 1;
+    return route.fulfill({ status: 503, json: {} });
+  });
+  const timer = await context.newPage();
+  await timer.goto(link);
+  expect(await timer.evaluate(() => navigator.onLine)).toBe(true);
+  await timer.getByRole('dialog', { name: 'Choose a checkpoint' }).getByRole('button', { name: 'Swim Exit', exact: true }).click();
+  await timer.getByRole('button', { name: /Uncalibrated Runner.*Tap/ }).click();
+  await expect(timer.getByRole('status').filter({ hasText: 'Tap not recorded' })).toContainText('Use the backup stopwatch');
+  await expect(timer.getByRole('button', { name: 'Download pending taps for recovery', exact: true })).toHaveCount(0);
+  expect(attemptedWrites).toBe(0);
   await context.close();
 });
