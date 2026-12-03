@@ -362,7 +362,7 @@ const deleteRace = () =>
       :message="
         race.results_published_at
           ? $t('The public link will stop working.')
-          : $t('Anyone with the link will be able to view participant names and results.')
+          : $t('Anyone with the link will be able to view participant names and results. Review timing exceptions and confirm every checkpoint has uploaded its taps first.')
       "
       :confirm-label="race.results_published_at ? $t('Unpublish') : $t('Publish results')"
       :busy="publication.processing"
