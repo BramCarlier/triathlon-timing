@@ -56,3 +56,19 @@ A full review found that the account-free race-day link, the recommended flow, l
 - **Tooling.** PHP 8.5, PHPUnit 13, Larastan, Pint, ESLint and Prettier in CI; the Feature suite also runs on MySQL.
 
 Still external: off-server backups (see `deploy/FORGE.md` → Backups, with `deploy/backup-database.sh`) and an uptime monitor.
+
+## Race-day rehearsal and recovery
+
+Run this away from a real event, with a disposable race. Use at least one actual iPhone and Android phone with the browser and network each volunteer will use.
+
+1. Open the race-day link online on each phone. Select the assigned checkpoint, check that the server clock is sampled and reload online until an offline copy is reported. The cached copy does not establish that the clock survived a disconnected reload.
+2. Begin a rehearsal race. Record just before and after screen lock, with the lock period noted. Time the same bib at the same checkpoint from two phones; confirm that only one result is recorded. Also time different athletes at the same moment.
+3. With the timing screen still open, go offline, record a tap, reconnect and compare its uploaded timestamp with the observation. Then repeat with a disconnection longer than 30 minutes. Confirm that the longer outage leaves a pending exception rather than changing the observed time; download the recovery file while the page is still open.
+4. Captains should wait for zero pending taps or hand the recovery file privately to the Organizer. The file is not an import: compare its race, entry, checkpoint and original observation to existing records; only apply a manual correction after checking for duplicates. Never share volunteer links, participant data or recovery files publicly. Avoid rotating the timing link while a phone may still have queued records.
+5. The Organizer opens Results → Review before posting results, examines missing required splits, out-of-order times, automatic DNFs and recorded corrections, and confirms that every captain has reported in. The server cannot see what is on a disconnected device.
+
+Record device/OS/browser versions, expected vs. actual results, and any recovery issues. Do not treat successful desktop browser tests as evidence of actual device performance.
+
+### Off-server restore rehearsal
+
+Check that the latest backup was uploaded to the intended encrypted off-server destination and that the heartbeat reflects **off-server** success, not just a local dump. Use a uniquely named, isolated MySQL instance or database with production network, email and publishing access disabled. Verify archive integrity, restore there only and compare race/entry/timing counts and a completed race's standings with the backup inventory. Record backup age, restore time and these checks, then remove the isolated copy according to the retention policy. The procedure does not imply that off-server backups are configured or a restore has been performed.
