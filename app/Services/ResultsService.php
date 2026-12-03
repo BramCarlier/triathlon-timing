@@ -172,8 +172,8 @@ class ResultsService
         return $entries->map(function (Entry $entry) use ($checkpoints) {
             /** @var Collection<int, TimingRecord> $timings */
             $timings = $entry->timings;
-            $active = $timings->filter(fn (TimingRecord $timing) => $timing->status === TimingStatus::Recorded)->keyBy('checkpoint_id');
-            $finished = $checkpoints->contains(fn (Checkpoint $checkpoint) => $checkpoint->kind === CheckpointKind::Finish
+            $active = $timings->filter(fn (TimingRecord $timing) => $timing->getRawOriginal('status') === TimingStatus::Recorded->value)->keyBy('checkpoint_id');
+            $finished = $checkpoints->contains(fn (Checkpoint $checkpoint) => $checkpoint->getRawOriginal('kind') === CheckpointKind::Finish->value
                 && $active->has($checkpoint->id));
             $missing = [];
             $outOfOrder = [];
@@ -181,7 +181,7 @@ class ResultsService
             foreach ($checkpoints as $checkpoint) {
                 $timing = $active->get($checkpoint->id);
                 if (! $timing) {
-                    if ($finished && $entry->isRegistered() && $checkpoint->is_required && $checkpoint->kind !== CheckpointKind::Finish) {
+                    if ($finished && $entry->isRegistered() && $checkpoint->is_required && $checkpoint->getRawOriginal('kind') !== CheckpointKind::Finish->value) {
                         $missing[] = $checkpoint->name;
                     }
 
@@ -194,8 +194,8 @@ class ResultsService
                 $previous = max($previous ?? 0, $timing->elapsed_ms);
             }
 
-            $corrections = $timings->filter(fn (TimingRecord $timing) => $timing->source === TimingSource::Manual
-                || $timing->status === TimingStatus::Voided)->count();
+            $corrections = $timings->filter(fn (TimingRecord $timing) => $timing->getRawOriginal('source') === TimingSource::Manual->value
+                || $timing->getRawOriginal('status') === TimingStatus::Voided->value)->count();
 
             return [
                 'entry_id' => $entry->id,
