@@ -6,9 +6,12 @@ use App\Enums\CheckpointKind;
 use App\Enums\EntryStatus;
 use App\Enums\TimingSource;
 use App\Enums\TimingStatus;
+use App\Models\Checkpoint;
 use App\Models\Entry;
 use App\Models\Race;
+use App\Models\TimingRecord;
 use App\Support\ResultsCache;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 
 class ResultsService
@@ -158,16 +161,19 @@ class ResultsService
     /** Organizer-only review; independent of public result filters and rankings. */
     public function publicationReview(Race $race): array
     {
-        $checkpoints = $race->checkpoints()
+        $checkpoints = Checkpoint::query()
+            ->where('race_id', $race->id)
             ->where('is_active', true)
             ->where('kind', '!=', CheckpointKind::Start->value)
             ->orderBy('sequence')
             ->get();
-        $entries = $race->entries()->orderByBib()->with(['members.athlete', 'timings'])->get();
+        $entries = Entry::query()->where('race_id', $race->id)->orderBy('id')->with(['members.athlete', 'timings'])->get();
 
         return $entries->map(function (Entry $entry) use ($checkpoints) {
-            $active = $entry->timings->filter(fn ($timing) => $timing->status === TimingStatus::Recorded)->keyBy('checkpoint_id');
-            $finished = $checkpoints->contains(fn ($checkpoint) => $checkpoint->kind === CheckpointKind::Finish
+            /** @var Collection<int, TimingRecord> $timings */
+            $timings = $entry->timings;
+            $active = $timings->filter(fn (TimingRecord $timing) => $timing->status === TimingStatus::Recorded)->keyBy('checkpoint_id');
+            $finished = $checkpoints->contains(fn (Checkpoint $checkpoint) => $checkpoint->kind === CheckpointKind::Finish
                 && $active->has($checkpoint->id));
             $missing = [];
             $outOfOrder = [];
@@ -188,7 +194,7 @@ class ResultsService
                 $previous = max($previous ?? 0, $timing->elapsed_ms);
             }
 
-            $corrections = $entry->timings->filter(fn ($timing) => $timing->source === TimingSource::Manual
+            $corrections = $timings->filter(fn (TimingRecord $timing) => $timing->source === TimingSource::Manual
                 || $timing->status === TimingStatus::Voided)->count();
 
             return [
