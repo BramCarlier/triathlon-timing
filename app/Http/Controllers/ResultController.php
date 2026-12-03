@@ -28,6 +28,9 @@ class ResultController extends Controller
             'race' => $race->load('checkpoints'),
             'results' => $results->filtered($race, $this->filters($request)),
             'filters' => $this->filters($request),
+            'publicationReview' => fn () => $request->user()->isAdmin() && $race->finished_at
+                ? $results->publicationReview($race)
+                : null,
             'categories' => $race->entries()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
         ]);
     }
