@@ -89,6 +89,7 @@ test('offline recovery, account isolation, audited edits, filtered results and f
     .getByRole('dialog', { name: 'Choose a checkpoint' })
     .getByRole('button', { name: 'T1 (Bike Start)', exact: true })
     .click();
+  await expect(publicTiming.getByRole('timer')).toBeVisible();
   await publicTiming.getByRole('button', { name: /#007.*Offline Runner.*Tap/ }).click();
   await expect(publicTiming.getByRole('status').filter({ hasText: 'recorded at' })).toContainText('recorded at T1 (Bike Start)');
   await expect(publicTiming.getByRole('dialog')).toHaveCount(0);
@@ -111,6 +112,7 @@ test('offline recovery, account isolation, audited edits, filtered results and f
   await station.goto(`${racePath}/station`);
   await station.getByRole('button', { name: 'Open checkpoint' }).click();
   await expect(station.getByRole('button', { name: /#007.*Offline Runner.*Tap/ })).toBeEnabled();
+  await expect(station.getByRole('timer')).toBeVisible();
   // Simulate a transport outage while keeping HTML reload available to verify IndexedDB recovery.
   await context.route('**/races/*/timings', route => route.abort());
   await station.getByRole('button', { name: /#007.*Offline Runner.*Tap/ }).click();
@@ -234,7 +236,7 @@ test('DNS participants disappear from all checkpoint pickers and return when com
   const athleteForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Add athlete', exact: true }) });
   await athleteForm.getByLabel('Name', { exact: true }).fill('Absent Runner');
   await athleteForm.getByRole('button', { name: 'Add athlete', exact: true }).click();
-  await expect(page.getByText('Participant added.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Absent Runner Already added' })).toBeDisabled();
   await page.locator('#race-day > button').click();
   const publicPath = await page.getByRole('link', { name: 'Open race-day view', exact: true }).getAttribute('href');
   await page.getByRole('button', { name: 'Start race', exact: true }).click();

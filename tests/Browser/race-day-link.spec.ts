@@ -150,12 +150,14 @@ test('a fully offline cached reload preserves trusted taps and rejects new uncal
   await context.setOffline(true);
   await expect.poll(() => timer.evaluate(() => navigator.onLine)).toBe(false);
   await timer.getByRole('button', { name: /Cached Runner.*Tap/ }).click();
-  await expect(timer.getByText('1 taps waiting to upload', { exact: true })).toBeVisible();
+  const pending = timer.getByRole('listitem').filter({ has: timer.getByRole('button', { name: 'Discard', exact: true }) });
+  await expect(pending).toHaveCount(1);
 
   const cached = await timer.reload();
   expect(cached?.fromServiceWorker()).toBe(true);
   await expect.poll(() => timer.evaluate(() => navigator.onLine)).toBe(false);
-  await expect(timer.getByRole('alert')).toContainText('Race clock not verified on this page');
+  await expect(timer.getByRole('alert').filter({ hasText: 'Race clock not verified on this page' })).toBeVisible();
+  await expect(pending).toHaveCount(1);
   await expect(timer.getByRole('timer')).toHaveCount(0);
 
   await timer.getByRole('button', { name: /Recording at Swim Exit/ }).click();
@@ -163,6 +165,7 @@ test('a fully offline cached reload preserves trusted taps and rejects new uncal
   await timer.getByRole('button', { name: /Cached Runner.*Tap/ }).click();
   await expect(timer.getByRole('status').filter({ hasText: 'Tap not recorded' })).toContainText('Use the backup stopwatch');
   await expect(timer.getByRole('button', { name: /Cached Runner.*Tap/ })).toBeEnabled();
+  await expect(pending).toHaveCount(1);
 
   const upload = timer.waitForRequest(request => request.url().endsWith('/timings') && request.method() === 'POST');
   await context.setOffline(false);
