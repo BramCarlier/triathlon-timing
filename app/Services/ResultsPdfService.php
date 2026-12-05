@@ -11,7 +11,9 @@ use Illuminate\Support\Str;
 
 class ResultsPdfService
 {
-    public function __construct(private ResultsService $results) {}
+    public function __construct(private ResultsService $results)
+    {
+    }
 
     public function download(Race $race): Response
     {
@@ -53,13 +55,13 @@ class ResultsPdfService
 
     public static function formatDuration(?int $milliseconds): string
     {
-        if ($milliseconds === null) {
+        if (null === $milliseconds) {
             return '-';
         }
 
         $milliseconds = max(0, $milliseconds);
 
-        return sprintf('%02d:%02d:%02d.%03d', intdiv($milliseconds, 3600000),
+        return \sprintf('%02d:%02d:%02d.%03d', intdiv($milliseconds, 3600000),
             intdiv($milliseconds % 3600000, 60000), intdiv($milliseconds % 60000, 1000), $milliseconds % 1000);
     }
 }

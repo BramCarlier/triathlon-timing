@@ -33,7 +33,7 @@ class PublicRaceController extends Controller
     public function show(Request $request, string $token, RaceTimingData $data): Response
     {
         $race = $this->race($token, requireEnabled: false);
-        $race->load(['checkpoints' => fn ($query) => $query->where('is_active', true)->orderBy('sequence')]);
+        $race->load(['checkpoints' => static fn ($query) => $query->where('is_active', true)->orderBy('sequence')]);
 
         $response = Inertia::render('Races/PublicTiming', [
             'race' => [
@@ -47,21 +47,21 @@ class PublicRaceController extends Controller
                 'checkpoints' => $race->checkpoints
                     ->where('kind', '!=', CheckpointKind::Start)
                     ->values()
-                    ->map(fn (Checkpoint $checkpoint) => $data->checkpoint($checkpoint))
+                    ->map(static fn (Checkpoint $checkpoint) => $data->checkpoint($checkpoint))
                     ->all(),
                 'results_url' => $race->results_published_at && $race->public_results_token
                     ? route('results.public', $race->public_results_token, false)
                     : null,
             ],
             'token' => $token,
-            'participants' => fn () => $race->public_timing_enabled ? $data->participants($race) : [],
-            'standings' => fn () => app(ResultsService::class)->live($race),
+            'participants' => static fn () => $race->public_timing_enabled ? $data->participants($race) : [],
+            'standings' => static fn () => app(ResultsService::class)->live($race),
             // Client UUIDs are omitted: knowing one is what lets a device undo its own tap.
-            'recentTimings' => fn () => $race->public_timing_enabled
-                ? $data->recentTimings($race)->map(fn (array $timing) => collect($timing)->except(['client_uuid', 'operator', 'source'])->all())
+            'recentTimings' => static fn () => $race->public_timing_enabled
+                ? $data->recentTimings($race)->map(static fn (array $timing) => collect($timing)->except(['client_uuid', 'operator', 'source'])->all())
                 : [],
-            'completedCount' => fn () => $data->finishedCount($race),
-            'serverNow' => fn () => now('UTC')->toISOString(),
+            'completedCount' => static fn () => $data->finishedCount($race),
+            'serverNow' => static fn () => now('UTC')->toISOString(),
             'undoWindowSeconds' => self::UNDO_WINDOW_SECONDS,
         ])->toResponse($request);
 
@@ -118,9 +118,10 @@ class PublicRaceController extends Controller
             ->where('race_id', $race->id)
             ->where('client_uuid', $clientUuid)
             ->whereNull('operator_id')
-            ->firstOrFail();
+            ->firstOrFail()
+        ;
 
-        if ($timing->status === TimingStatus::Voided) {
+        if (TimingStatus::Voided === $timing->status) {
             return response()->json(['ok' => true]);
         }
         if ($race->finished_at || $timing->created_at->lt(now()->subSeconds(self::UNDO_WINDOW_SECONDS))) {
@@ -138,7 +139,7 @@ class PublicRaceController extends Controller
     private function recordedMessage(TimingRecord $timing, bool $autoFinished): string
     {
         $label = $timing->entry->displayName()
-            .($timing->entry->bib_number !== null ? " (#{$timing->entry->bib_number})" : '');
+            .(null !== $timing->entry->bib_number ? " (#{$timing->entry->bib_number})" : '');
 
         return __(':label recorded at :checkpoint.', ['label' => $label, 'checkpoint' => __($timing->checkpoint->name)])
             .($autoFinished ? ' '.__('All active participants are finished, so the race was finished automatically.') : '');
@@ -147,7 +148,7 @@ class PublicRaceController extends Controller
     private function race(string $token, bool $requireEnabled = true): Race
     {
         $race = Race::query()->where('public_timing_token', $token)->firstOrFail();
-        abort_if($requireEnabled && ! $race->public_timing_enabled, 403, __('The Organizer has switched off this race-day link.'));
+        abort_if($requireEnabled && !$race->public_timing_enabled, 403, __('The Organizer has switched off this race-day link.'));
 
         return $race;
     }

@@ -10,9 +10,12 @@ use Illuminate\Queue\SerializesModels;
 
 class RaceFinished implements ShouldBroadcastNow
 {
-    use Dispatchable, SerializesModels;
+    use Dispatchable;
+    use SerializesModels;
 
-    public function __construct(public Race $race) {}
+    public function __construct(public Race $race)
+    {
+    }
 
     public function broadcastOn(): array
     {

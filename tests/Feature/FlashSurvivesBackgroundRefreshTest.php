@@ -9,11 +9,16 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class FlashSurvivesBackgroundRefreshTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class FlashSurvivesBackgroundRefreshTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_a_background_refresh_does_not_consume_a_message_that_has_not_been_shown(): void
+    public function testABackgroundRefreshDoesNotConsumeAMessageThatHasNotBeenShown(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $race = Race::create(['name' => 'Flash Race', 'slug' => 'flash-race', 'event_date' => '2026-11-13', 'status' => 'draft', 'created_by' => $admin->id]);
@@ -34,11 +39,11 @@ class FlashSurvivesBackgroundRefreshTest extends TestCase
         $refresh();
         $refresh();
 
-        $this->get("/races/{$race->id}")->assertInertia(fn (Assert $page) => $page
+        $this->get("/races/{$race->id}")->assertInertia(static fn (Assert $page) => $page
             ->where('flash.success', 'Race-day link switched off. Devices using it can no longer record times.'));
 
         // Once shown, the message is gone: later refreshes and visits do not bring it back.
         $refresh();
-        $this->get("/races/{$race->id}")->assertInertia(fn (Assert $page) => $page->where('flash.success', null));
+        $this->get("/races/{$race->id}")->assertInertia(static fn (Assert $page) => $page->where('flash.success', null));
     }
 }

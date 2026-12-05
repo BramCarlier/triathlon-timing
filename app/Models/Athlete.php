@@ -11,10 +11,11 @@ class Athlete extends Model
 {
     protected static function booted(): void
     {
-        static::saved(function (self $athlete) {
+        static::saved(static function (self $athlete) {
             $athlete->memberships()->with('entry:id,race_id')->get()
                 ->pluck('entry.race_id')->unique()
-                ->each(fn ($raceId) => ResultsCache::bump($raceId));
+                ->each(static fn ($raceId) => ResultsCache::bump($raceId))
+            ;
         });
     }
 

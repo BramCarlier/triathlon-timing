@@ -18,11 +18,16 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class RaceWorkspaceTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class RaceWorkspaceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_every_signed_in_role_has_its_own_guide(): void
+    public function testEverySignedInRoleHasItsOwnGuide(): void
     {
         foreach ([UserRole::Admin, UserRole::Official, UserRole::Athlete] as $role) {
             $user = User::factory()->create(['role' => $role]);
@@ -30,13 +35,14 @@ class RaceWorkspaceTest extends TestCase
             $this->actingAs($user)
                 ->get('/guide')
                 ->assertOk()
-                ->assertInertia(fn (Assert $page) => $page
+                ->assertInertia(static fn (Assert $page) => $page
                     ->component('Guide')
-                    ->where('role', $role->value));
+                    ->where('role', $role->value))
+            ;
         }
     }
 
-    public function test_automatic_finish_is_not_a_race_setting(): void
+    public function testAutomaticFinishIsNotARaceSetting(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
 
@@ -46,10 +52,10 @@ class RaceWorkspaceTest extends TestCase
             'timezone' => 'Europe/Brussels',
         ])->assertSessionHasNoErrors();
 
-        $this->assertArrayNotHasKey('auto_finish', Race::sole()->settings);
+        self::assertArrayNotHasKey('auto_finish', Race::sole()->settings);
     }
 
-    public function test_race_workspace_contains_participants_assignments_and_live_timing_data(): void
+    public function testRaceWorkspaceContainsParticipantsAssignmentsAndLiveTimingData(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $official = User::factory()->create(['role' => UserRole::Official]);
@@ -76,15 +82,16 @@ class RaceWorkspaceTest extends TestCase
         $this->actingAs($admin)
             ->get("/races/{$race->id}")
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
+            ->assertInertia(static fn (Assert $page) => $page
                 ->component('Races/Show')
                 ->has('participants', 1)
                 ->has('checkpointAssignments', 1)
                 ->has('recentTimings', 0)
-                ->where('completedCount', 0));
+                ->where('completedCount', 0))
+        ;
     }
 
-    public function test_last_registered_finisher_always_finishes_the_race_automatically(): void
+    public function testLastRegisteredFinisherAlwaysFinishesTheRaceAutomatically(): void
     {
         Event::fake();
         $admin = User::factory()->create(['role' => UserRole::Admin]);
@@ -109,7 +116,7 @@ class RaceWorkspaceTest extends TestCase
             'workspace' => true,
         ])->assertOk()->assertJsonPath('auto_finished', false);
 
-        $this->assertNull($race->fresh()->finished_at);
+        self::assertNull($race->fresh()->finished_at);
 
         $this->postJson("/races/{$race->id}/timings", [
             'entry_id' => $second->id,
@@ -119,11 +126,11 @@ class RaceWorkspaceTest extends TestCase
             'workspace' => true,
         ])->assertOk()->assertJsonPath('auto_finished', true);
 
-        $this->assertNotNull($race->fresh()->finished_at);
-        $this->assertSame(RaceStatus::Finished, $race->fresh()->status);
+        self::assertNotNull($race->fresh()->finished_at);
+        self::assertSame(RaceStatus::Finished, $race->fresh()->status);
     }
 
-    public function test_official_is_locked_to_the_assigned_checkpoint(): void
+    public function testOfficialIsLockedToTheAssignedCheckpoint(): void
     {
         Event::fake();
         $admin = User::factory()->create(['role' => UserRole::Admin]);
@@ -153,7 +160,8 @@ class RaceWorkspaceTest extends TestCase
 
         $this->actingAs($official)
             ->post("/races/{$race->id}/checkpoint-selection", ['checkpoint_id' => $run->id])
-            ->assertForbidden();
+            ->assertForbidden()
+        ;
 
         $this->postJson("/races/{$race->id}/timings", [
             'entry_id' => $entry->id,
@@ -170,7 +178,7 @@ class RaceWorkspaceTest extends TestCase
         ])->assertOk();
     }
 
-    public function test_setup_and_registration_are_locked_after_start(): void
+    public function testSetupAndRegistrationAreLockedAfterStart(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $race = $this->runningRace($admin);

@@ -37,20 +37,20 @@ class OperationalHealth
         ];
 
         $failed = DB::table('failed_jobs')->count();
-        $checks[] = ['name' => __('Failed queue jobs'), 'ok' => $failed === 0, 'detail' => __(':count retained failures', ['count' => $failed])];
+        $checks[] = ['name' => __('Failed queue jobs'), 'ok' => 0 === $failed, 'detail' => __(':count retained failures', ['count' => $failed])];
 
         $free = @disk_free_space(storage_path());
         $checks[] = [
             'name' => __('Storage space'),
-            'ok' => $free !== false && $free > 1073741824,
-            'detail' => $free === false ? __('Unable to read free space') : __(':space GB free', ['space' => round($free / 1073741824, 1)]),
+            'ok' => false !== $free && $free > 1073741824,
+            'detail' => false === $free ? __('Unable to read free space') : __(':space GB free', ['space' => round($free / 1073741824, 1)]),
         ];
 
         $mail = config('mail.default');
         $checks[] = [
             'name' => __('Email delivery configuration'),
-            'ok' => ! in_array($mail, ['log', 'array', null], true),
-            'detail' => in_array($mail, ['log', 'array', null], true)
+            'ok' => !\in_array($mail, ['log', 'array', null], true),
+            'detail' => \in_array($mail, ['log', 'array', null], true)
                 ? __('A delivering mail provider still needs configuration.')
                 : __('Mail transport configured; verify delivery with a real reset email.'),
         ];

@@ -36,9 +36,9 @@ Route::post('/race/{token}/timings/{clientUuid}/undo', [PublicRaceController::cl
 Route::get('/time', TimeController::class)->middleware('throttle:race-day')->name('time');
 Route::post('/locale', [LocaleController::class, 'update'])->name('locale.update');
 // Keep the selected language for unknown URLs as well as application pages.
-Route::fallback(fn () => abort(404));
+Route::fallback(static fn () => abort(404));
 
-Route::middleware('guest')->group(function () {
+Route::middleware('guest')->group(static function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store']);
     Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])->name('password.request');
@@ -47,7 +47,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [ResetPasswordController::class, 'store'])->name('password.store');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware('auth')->group(static function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/guide', GuideController::class)->name('guide');
@@ -56,7 +56,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/athlete', AthleteDashboardController::class)->middleware('role:athlete')->name('athlete.dashboard');
     Route::get('/races/{race}/results', [ResultController::class, 'index'])->name('races.results');
 
-    Route::middleware('role:admin,official')->group(function () {
+    Route::middleware('role:admin,official')->group(static function () {
         Route::get('/races', [RaceController::class, 'index'])->name('races.index');
         Route::get('/races/create', [RaceController::class, 'create'])->middleware('permission:races.create')->name('races.create');
         Route::post('/races', [RaceController::class, 'store'])->middleware('permission:races.create')->name('races.store');
@@ -100,7 +100,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/races/{race}/results.xlsx', [ResultController::class, 'xlsx'])->middleware('permission:results.export')->name('races.results.xlsx');
     });
 
-    Route::middleware('role:admin')->group(function () {
+    Route::middleware('role:admin')->group(static function () {
         Route::get('/admin/deleted-races', [RaceController::class, 'deleted'])->name('admin.races.deleted');
         Route::get('/admin/roles', [AccessRoleController::class, 'index'])->name('roles.index');
         Route::post('/admin/roles', [AccessRoleController::class, 'store'])->name('roles.store');

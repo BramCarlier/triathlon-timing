@@ -10,9 +10,12 @@ use Illuminate\Queue\SerializesModels;
 
 class TimingRecorded implements ShouldBroadcastNow
 {
-    use Dispatchable, SerializesModels;
+    use Dispatchable;
+    use SerializesModels;
 
-    public function __construct(public TimingRecord $timing) {}
+    public function __construct(public TimingRecord $timing)
+    {
+    }
 
     public function broadcastOn(): array
     {

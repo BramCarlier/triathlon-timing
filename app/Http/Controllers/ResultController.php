@@ -28,7 +28,7 @@ class ResultController extends Controller
             'race' => $race->load('checkpoints'),
             'results' => $results->filtered($race, $this->filters($request)),
             'filters' => $this->filters($request),
-            'publicationReview' => fn () => $request->user()->isAdmin() && $race->finished_at
+            'publicationReview' => static fn () => $request->user()->isAdmin() && $race->finished_at
                 ? $results->publicationReview($race)
                 : null,
             'categories' => $race->entries()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
@@ -53,7 +53,7 @@ class ResultController extends Controller
         return Inertia::render('Results/Index', [
             'publicMode' => true,
             'pdfUrl' => route('results.public.pdf', ['token' => $token], false),
-            'race' => array_merge($race->only(['id', 'name', 'event_date', 'timezone', 'status', 'started_at', 'finished_at']), ['settings' => collect($race->settings ?? [])->only(['swim_km', 'bike_km', 'run_km'])->all(), 'checkpoints' => $race->checkpoints->map(fn ($cp) => $cp->only(['id', 'name', 'sequence', 'kind', 'discipline', 'distance_km']))]),
+            'race' => array_merge($race->only(['id', 'name', 'event_date', 'timezone', 'status', 'started_at', 'finished_at']), ['settings' => collect($race->settings ?? [])->only(['swim_km', 'bike_km', 'run_km'])->all(), 'checkpoints' => $race->checkpoints->map(static fn ($cp) => $cp->only(['id', 'name', 'sequence', 'kind', 'discipline', 'distance_km']))]),
             'results' => $results->filtered($race, $this->filters($request)),
             'filters' => $this->filters($request),
             'categories' => $race->entries()->whereNotNull('category')->distinct()->orderBy('category')->pluck('category'),
@@ -67,7 +67,8 @@ class ResultController extends Controller
         $checkpoints = $race->checkpoints()
             ->where('kind', '!=', CheckpointKind::Start->value)
             ->orderBy('sequence')
-            ->get();
+            ->get()
+        ;
 
         $headers = array_map('__', ['Place', 'Bib', 'Type', 'Name', 'Category', 'Status']);
         foreach ($checkpoints as $checkpoint) {
@@ -76,8 +77,8 @@ class ResultController extends Controller
         }
         $headers = [...$headers, __('Finished'), __('Total ms')];
 
-        return response()->streamDownload(function () use ($rows, $headers) {
-            $out = fopen('php://output', 'wb');
+        return response()->streamDownload(static function () use ($rows, $headers) {
+            $out = fopen('php://output', 'w');
             fputcsv($out, array_map([SpreadsheetText::class, 'csv'], $headers), escape: '');
 
             foreach ($rows as $row) {
@@ -102,7 +103,8 @@ class ResultController extends Controller
         $checkpoints = $race->checkpoints()
             ->where('kind', '!=', CheckpointKind::Start->value)
             ->orderBy('sequence')
-            ->get();
+            ->get()
+        ;
 
         $headers = array_map('__', ['Place', 'Bib', 'Type', 'Name', 'Category', 'Status']);
         foreach ($checkpoints as $checkpoint) {
@@ -111,7 +113,7 @@ class ResultController extends Controller
         }
         $headers = [...$headers, __('Finished'), __('Total ms')];
 
-        $spreadsheet = new Spreadsheet;
+        $spreadsheet = new Spreadsheet();
         $active = $spreadsheet->getActiveSheet();
         $active->setTitle(__('Results'));
         foreach ($headers as $index => $header) {
@@ -128,13 +130,13 @@ class ResultController extends Controller
             $values[] = $result['finished'] ? __('yes') : __('no');
             $values[] = $result['total_ms'];
             foreach ($values as $index => $value) {
-                if (is_string($value)) {
+                if (\is_string($value)) {
                     $active->setCellValueExplicit([$index + 1, $rowNumber], $value, DataType::TYPE_STRING);
                 } else {
                     $active->setCellValue([$index + 1, $rowNumber], $value);
                 }
             }
-            $rowNumber++;
+            ++$rowNumber;
         }
 
         $active->freezePane('A2');
@@ -144,7 +146,7 @@ class ResultController extends Controller
         }
 
         $path = storage_path('app/private/'.$race->slug.'-results-'.uniqid().'.xlsx');
-        (new Xlsx($spreadsheet))->save($path);
+        new Xlsx($spreadsheet)->save($path);
         $spreadsheet->disconnectWorksheets();
 
         return response()->download($path, $race->slug.'-results.xlsx')->deleteFileAfterSend(true);
@@ -157,10 +159,10 @@ class ResultController extends Controller
 
     private function authorizeView(Request $request, Race $race): void
     {
-        if ($request->user()->role->value === 'athlete') {
+        if ('athlete' === $request->user()->role->value) {
             abort_unless(
                 $request->user()->athlete?->memberships()
-                    ->whereHas('entry', fn ($query) => $query->where('race_id', $race->id))
+                    ->whereHas('entry', static fn ($query) => $query->where('race_id', $race->id))
                     ->exists(),
                 403
             );

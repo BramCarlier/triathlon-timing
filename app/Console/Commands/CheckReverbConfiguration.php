@@ -12,7 +12,7 @@ class CheckReverbConfiguration extends Command
 
     public function handle(): int
     {
-        if (config('broadcasting.default') !== 'reverb') {
+        if ('reverb' !== config('broadcasting.default')) {
             $this->error('BROADCAST_CONNECTION must be reverb for live timing updates.');
 
             return self::FAILURE;
@@ -20,12 +20,12 @@ class CheckReverbConfiguration extends Command
 
         $key = (string) config('reverb.apps.apps.0.key');
         $secret = (string) config('reverb.apps.apps.0.secret');
-        if (! preg_match('/\A[A-Za-z0-9_-]+\z/', $key)) {
+        if (!preg_match('/\A[A-Za-z0-9_-]+\z/', $key)) {
             $this->error('REVERB_APP_KEY must contain only letters, digits, underscores or hyphens. It is a WebSocket URL identifier, not a base64 Laravel APP_KEY.');
 
             return self::FAILURE;
         }
-        if (! $secret || ! config('reverb.apps.apps.0.app_id') || hash_equals($key, $secret) || hash_equals((string) config('app.key'), $secret)) {
+        if (!$secret || !config('reverb.apps.apps.0.app_id') || hash_equals($key, $secret) || hash_equals((string) config('app.key'), $secret)) {
             $this->error('Set a Reverb app ID and an independent secret. Do not reuse REVERB_APP_KEY or Laravel APP_KEY as the Reverb secret.');
 
             return self::FAILURE;

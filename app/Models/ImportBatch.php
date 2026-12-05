@@ -35,11 +35,12 @@ class ImportBatch extends Model
 
     public function prunable(): Builder
     {
-        return static::query()->where(function (Builder $query) {
+        return static::query()->where(static function (Builder $query) {
             $query->where('expires_at', '<=', now())
-                ->orWhere(function (Builder $imported) {
+                ->orWhere(static function (Builder $imported) {
                     $imported->where('status', 'imported')->where('updated_at', '<=', now()->subDay());
-                });
+                })
+            ;
         });
     }
 

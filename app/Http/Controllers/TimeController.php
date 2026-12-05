@@ -13,6 +13,7 @@ class TimeController extends Controller
     public function __invoke(): JsonResponse
     {
         return response()->json(['now_ms' => (int) floor(microtime(true) * 1000)])
-            ->header('Cache-Control', 'no-store');
+            ->header('Cache-Control', 'no-store')
+        ;
     }
 }

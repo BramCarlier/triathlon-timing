@@ -20,10 +20,10 @@ class CheckpointController extends Controller
         Gate::authorize('manage-race', $race);
         abort_unless(request()->user()->isAdmin(), 403);
         $this->ensureSetupUnlocked($race);
-        if (! $request->filled('code')) {
+        if (!$request->filled('code')) {
             $base = substr(strtoupper(Str::slug((string) $request->input('name'), '_')), 0, 36) ?: 'CHECKPOINT';
             $code = $base;
-            for ($suffix = 2; $race->checkpoints()->where('code', $code)->exists(); $suffix++) {
+            for ($suffix = 2; $race->checkpoints()->where('code', $code)->exists(); ++$suffix) {
                 $code = $base.'_'.$suffix;
             }
             $request->merge(['code' => $code]);
@@ -51,7 +51,7 @@ class CheckpointController extends Controller
         abort_unless($checkpoint->race_id === $race->id, 404);
         abort_unless(request()->user()->isAdmin(), 403);
         $this->ensureSetupUnlocked($race);
-        if ($checkpoint->kind === CheckpointKind::Start) {
+        if (CheckpointKind::Start === $checkpoint->kind) {
             throw ValidationException::withMessages(['checkpoint' => __('The race start checkpoint cannot be deleted.')]);
         }
         if ($checkpoint->timings()->exists()) {
@@ -65,9 +65,7 @@ class CheckpointController extends Controller
     private function ensureSetupUnlocked(Race $race): void
     {
         if ($race->started_at) {
-            throw ValidationException::withMessages([
-                'race' => 'Checkpoints are locked after the race starts.',
-            ]);
+            throw ValidationException::withMessages(['race' => 'Checkpoints are locked after the race starts.']);
         }
     }
 

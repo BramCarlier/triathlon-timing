@@ -9,7 +9,12 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class UserManagementTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class UserManagementTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -18,7 +23,7 @@ class UserManagementTest extends TestCase
         return array_merge(['name' => $user->name, 'email' => $user->email, 'role' => $user->role->value, 'is_active' => true, 'athlete_id' => $user->athlete_id, 'race_ids' => []], $overrides);
     }
 
-    public function test_admin_can_edit_user_and_change_assigned_race_permissions(): void
+    public function testAdminCanEditUserAndChangeAssignedRacePermissions(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $operator = User::factory()->create(['role' => UserRole::Official]);
@@ -27,24 +32,24 @@ class UserManagementTest extends TestCase
         $operator->races()->attach($first);
         $this->actingAs($admin)->get("/users/{$operator->id}/edit")->assertOk();
         $this->put("/users/{$operator->id}", $this->data($operator, ['name' => 'Updated Organizer', 'email' => 'UPDATED@example.com', 'race_ids' => [$second->id]]))->assertSessionHasNoErrors()->assertRedirect('/users');
-        $this->assertSame('Updated Organizer', $operator->fresh()->name);
-        $this->assertSame('updated@example.com', $operator->fresh()->email);
+        self::assertSame('Updated Organizer', $operator->fresh()->name);
+        self::assertSame('updated@example.com', $operator->fresh()->email);
         $this->actingAs($operator->fresh())->get("/races/{$first->id}")->assertForbidden();
         $this->get("/races/{$second->id}")->assertRedirect("/races/{$second->id}/station");
         $this->get("/users/{$admin->id}/edit")->assertForbidden();
     }
 
-    public function test_last_active_admin_cannot_be_demoted_or_disabled(): void
+    public function testLastActiveAdminCannotBeDemotedOrDisabled(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         User::factory()->create(['role' => UserRole::Admin, 'is_active' => false]);
         $this->actingAs($admin)->put("/users/{$admin->id}", $this->data($admin, ['role' => 'official']))->assertSessionHasErrors('role');
         $this->put("/users/{$admin->id}", $this->data($admin, ['is_active' => false]))->assertSessionHasErrors('role');
-        $this->assertTrue($admin->fresh()->isAdmin());
-        $this->assertTrue($admin->fresh()->is_active);
+        self::assertTrue($admin->fresh()->isAdmin());
+        self::assertTrue($admin->fresh()->is_active);
     }
 
-    public function test_role_changes_require_an_athlete_link_and_remove_old_race_access(): void
+    public function testRoleChangesRequireAnAthleteLinkAndRemoveOldRaceAccess(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $operator = User::factory()->create(['role' => UserRole::Official]);
@@ -53,13 +58,13 @@ class UserManagementTest extends TestCase
         $operator->races()->attach($race);
         $this->actingAs($admin)->put("/users/{$operator->id}", $this->data($operator, ['role' => 'athlete']))->assertSessionHasErrors('athlete_id');
         $this->put("/users/{$operator->id}", $this->data($operator, ['role' => 'athlete', 'athlete_id' => $athlete->id]))->assertSessionHasNoErrors();
-        $this->assertSame(UserRole::Athlete, $operator->fresh()->role);
-        $this->assertSame(0, $operator->races()->count());
+        self::assertSame(UserRole::Athlete, $operator->fresh()->role);
+        self::assertSame(0, $operator->races()->count());
         $this->put("/users/{$operator->id}", $this->data($operator->fresh(), ['role' => 'official']))->assertSessionHasNoErrors();
-        $this->assertNull($operator->fresh()->athlete_id);
+        self::assertNull($operator->fresh()->athlete_id);
     }
 
-    public function test_disabled_accounts_lose_access_from_existing_sessions(): void
+    public function testDisabledAccountsLoseAccessFromExistingSessions(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $operator = User::factory()->create(['role' => UserRole::Official]);

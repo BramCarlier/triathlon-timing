@@ -11,26 +11,30 @@ class RaceReadinessService
     {
         $settings = $race->settings ?? [];
         $distanceKeys = ['swim_km', 'bike_km', 'run_km'];
-        $hasExplicitCourse = collect($distanceKeys)->contains(fn (string $key) => array_key_exists($key, $settings));
-        $courseReady = ! $hasExplicitCourse || collect($distanceKeys)
-            ->every(fn (string $key) => (float) ($settings[$key] ?? 0) > 0);
+        $hasExplicitCourse = collect($distanceKeys)->contains(static fn (string $key) => \array_key_exists($key, $settings));
+        $courseReady = !$hasExplicitCourse || collect($distanceKeys)
+            ->every(static fn (string $key) => (float) ($settings[$key] ?? 0) > 0)
+        ;
 
         $finishReady = $race->checkpoints()
             ->where('kind', CheckpointKind::Finish->value)
             ->where('is_active', true)
-            ->exists();
+            ->exists()
+        ;
 
         $participantCount = $race->entries()->where('status', 'registered')->count();
 
         $timingCheckpointIds = $race->checkpoints()
             ->where('is_active', true)
             ->where('kind', '!=', CheckpointKind::Start->value)
-            ->pluck('id');
+            ->pluck('id')
+        ;
 
         $assignedCheckpointIds = $race->checkpointAssignments()
             ->whereIn('checkpoint_id', $timingCheckpointIds)
             ->pluck('checkpoint_id')
-            ->unique();
+            ->unique()
+        ;
 
         $unassignedCount = $timingCheckpointIds->diff($assignedCheckpointIds)->count();
 
@@ -63,16 +67,16 @@ class RaceReadinessService
             [
                 'key' => 'officials',
                 'label' => __('Official accounts'),
-                'ready' => $unassignedCount === 0,
+                'ready' => 0 === $unassignedCount,
                 'required' => false,
-                'detail' => $unassignedCount === 0
+                'detail' => 0 === $unassignedCount
                     ? __('Optional named Official assignments are configured.')
                     : __('Optional. Anyone with the race-day link can choose a checkpoint and record times without an account.'),
             ],
         ];
 
         return [
-            'ready_to_start' => collect($checks)->where('required', true)->every(fn (array $check) => $check['ready']),
+            'ready_to_start' => collect($checks)->where('required', true)->every(static fn (array $check) => $check['ready']),
             'checks' => $checks,
             'participant_count' => $participantCount,
             'unassigned_checkpoint_count' => $unassignedCount,

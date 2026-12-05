@@ -11,7 +11,12 @@ use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
-class TimingConcurrencyTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class TimingConcurrencyTest extends TestCase
 {
     use DatabaseMigrations;
 
@@ -27,8 +32,8 @@ class TimingConcurrencyTest extends TestCase
         DB::beginTransaction();
         Entry::lockForUpdate()->findOrFail($entry->id);
         $workers = [];
-        for ($i = 0; $i < 2; $i++) {
-            $process = new Process([PHP_BINARY, base_path('tests/Concurrency/record.php'), (string) $race->id, (string) $entry->id, (string) $cp->id, (string) $user->id, $sameId ? $uuid : (string) Str::uuid()], base_path());
+        for ($i = 0; $i < 2; ++$i) {
+            $process = new Process([\PHP_BINARY, base_path('tests/Concurrency/record.php'), (string) $race->id, (string) $entry->id, (string) $cp->id, (string) $user->id, $sameId ? $uuid : (string) Str::uuid()], base_path());
             $process->setTimeout(20);
             $process->start();
             $workers[] = $process;
@@ -38,7 +43,7 @@ class TimingConcurrencyTest extends TestCase
         $outputs = [];
         foreach ($workers as $worker) {
             $worker->wait();
-            $this->assertTrue($worker->isSuccessful(), $worker->getErrorOutput().$worker->getOutput());
+            self::assertTrue($worker->isSuccessful(), $worker->getErrorOutput().$worker->getOutput());
             $outputs[] = trim($worker->getOutput());
         }
         $this->assertDatabaseCount('timing_records', 1);
@@ -46,17 +51,17 @@ class TimingConcurrencyTest extends TestCase
         return $outputs;
     }
 
-    public function test_concurrent_retries_return_the_same_saved_timing(): void
+    public function testConcurrentRetriesReturnTheSameSavedTiming(): void
     {
         $out = $this->contend(true);
-        $this->assertSame($out[0], $out[1]);
-        $this->assertStringStartsWith('saved:', $out[0]);
+        self::assertSame($out[0], $out[1]);
+        self::assertStringStartsWith('saved:', $out[0]);
     }
 
-    public function test_two_distinct_taps_create_one_timing_and_one_conflict(): void
+    public function testTwoDistinctTapsCreateOneTimingAndOneConflict(): void
     {
         $out = $this->contend(false);
-        $this->assertCount(1, array_filter($out, fn ($s) => $s === 'conflict'));
-        $this->assertCount(1, array_filter($out, fn ($s) => str_starts_with($s, 'saved:')));
+        self::assertCount(1, array_filter($out, static fn ($s) => 'conflict' === $s));
+        self::assertCount(1, array_filter($out, static fn ($s) => str_starts_with($s, 'saved:')));
     }
 }

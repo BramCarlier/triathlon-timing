@@ -24,11 +24,11 @@ class ResultsCache
 
     public static function bump(?int $raceId): void
     {
-        if (! $raceId) {
+        if (!$raceId) {
             return;
         }
         $key = self::versionKey($raceId);
-        if (! Cache::add($key, 1, now()->addDays(30))) {
+        if (!Cache::add($key, 1, now()->addDays(30))) {
             Cache::increment($key);
         }
     }

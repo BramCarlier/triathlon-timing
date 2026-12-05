@@ -15,10 +15,11 @@ class PresenceController extends Controller
     {
         Gate::authorize('manage-race', $race);
         $data = $request->validate(['device_uuid' => ['required', 'uuid'], 'checkpoint_id' => ['required', Rule::exists('checkpoints', 'id')->where('race_id', $race->id)], 'pending_count' => ['required', 'integer', 'min:0', 'max:10000']]);
-        if (! $request->user()->isAdmin()) {
+        if (!$request->user()->isAdmin()) {
             $assignedCheckpointId = $race->checkpointAssignments()
                 ->where('user_id', $request->user()->id)
-                ->value('checkpoint_id');
+                ->value('checkpoint_id')
+            ;
             abort_unless((int) $assignedCheckpointId === (int) $data['checkpoint_id'], 403, __('You can only use your assigned checkpoint.'));
         }
         OperatorPresence::updateOrCreate(['device_uuid' => $data['device_uuid'], 'race_id' => $race->id], ['user_id' => $request->user()->id, 'checkpoint_id' => $data['checkpoint_id'], 'pending_count' => $data['pending_count'], 'last_seen_at' => now()]);

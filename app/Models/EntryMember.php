@@ -11,8 +11,8 @@ class EntryMember extends Model
 {
     protected static function booted(): void
     {
-        static::saved(fn (self $model) => ResultsCache::bump($model->entry?->race_id));
-        static::deleted(fn (self $model) => ResultsCache::bump($model->entry?->race_id));
+        static::saved(static fn (self $model) => ResultsCache::bump($model->entry?->race_id));
+        static::deleted(static fn (self $model) => ResultsCache::bump($model->entry?->race_id));
     }
 
     protected $fillable = ['entry_id', 'athlete_id', 'discipline', 'position'];
