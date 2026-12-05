@@ -27,8 +27,8 @@ class TimingController extends Controller
         abort_unless($request->user()->isAdmin(), 403, __('Only the Organizer can switch checkpoints.'));
         $data = $request->validate(['checkpoint_id' => ['required', Rule::exists('checkpoints', 'id')->where('race_id', $race->id)]]);
         $checkpoint = Checkpoint::findOrFail($data['checkpoint_id']);
-        abort_if(! $checkpoint->is_active, 422, __('This checkpoint is inactive.'));
-        abort_if($checkpoint->kind === CheckpointKind::Start, 422, __('The race start is controlled from Race Control.'));
+        abort_if(!$checkpoint->is_active, 422, __('This checkpoint is inactive.'));
+        abort_if(CheckpointKind::Start === $checkpoint->kind, 422, __('The race start is controlled from Race Control.'));
         $request->session()->put("checkpoint.{$race->id}", $checkpoint->id);
 
         return redirect()->route('races.station', $race)->with('success', __('Checkpoint selected: :checkpoint', ['checkpoint' => __($checkpoint->name)]));
@@ -54,9 +54,9 @@ class TimingController extends Controller
         return Inertia::render('Checkpoints/Station', [
             'race' => $race,
             'checkpoint' => $checkpoint ? $data->checkpoint($checkpoint) : null,
-            'checkpoints' => $checkpoints->map(fn (Checkpoint $cp) => $data->checkpoint($cp))->values(),
+            'checkpoints' => $checkpoints->map(static fn (Checkpoint $cp) => $data->checkpoint($cp))->values(),
             'recentTimings' => $checkpoint
-                ? $data->recentTimings($race, 10, fn ($query) => $query->where('checkpoint_id', $checkpoint->id)->where('operator_id', $user->id))
+                ? $data->recentTimings($race, 10, static fn ($query) => $query->where('checkpoint_id', $checkpoint->id)->where('operator_id', $user->id))
                 : [],
             'participants' => $data->participants($race),
             'serverNow' => now('UTC')->toISOString(),
@@ -70,16 +70,17 @@ class TimingController extends Controller
         $pattern = Like::contains($term);
 
         $entries = $race->entries()
-            ->with(['members.athlete', 'timings' => fn ($q) => $q->where('status', 'recorded')->select('id', 'entry_id', 'checkpoint_id')])
-            ->when($term !== '', fn ($q) => $q->where(fn ($query) => $query
+            ->with(['members.athlete', 'timings' => static fn ($q) => $q->where('status', 'recorded')->select('id', 'entry_id', 'checkpoint_id')])
+            ->when('' !== $term, static fn ($q) => $q->where(static fn ($query) => $query
                 ->where('bib_number', 'like', $pattern)
                 ->orWhere('team_name', 'like', $pattern)
-                ->orWhereHas('members.athlete', fn ($a) => $a->where('first_name', 'like', $pattern)->orWhere('last_name', 'like', $pattern))))
+                ->orWhereHas('members.athlete', static fn ($a) => $a->where('first_name', 'like', $pattern)->orWhere('last_name', 'like', $pattern))))
             ->orderByBib()
             ->limit(30)
-            ->get();
+            ->get()
+        ;
 
-        return response()->json($entries->map(fn (Entry $entry) => $data->participant($entry))->values());
+        return response()->json($entries->map(static fn (Entry $entry) => $data->participant($entry))->values());
     }
 
     public function record(Request $request, Race $race, TimingService $service, RaceTimingData $data): JsonResponse
@@ -97,7 +98,7 @@ class TimingController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        if (! $request->user()->isAdmin()) {
+        if (!$request->user()->isAdmin()) {
             $assignedCheckpointId = $race->checkpointAssignments()->where('user_id', $request->user()->id)->value('checkpoint_id');
             abort_unless((int) $assignedCheckpointId === (int) $input['checkpoint_id'], 403, __('You can only record timings at your assigned checkpoint.'));
         }
@@ -106,7 +107,7 @@ class TimingController extends Controller
             $timing = $service->record($race, Entry::findOrFail($input['entry_id']), Checkpoint::findOrFail($input['checkpoint_id']), $request->user(), $input);
             $timing->load(['entry.members.athlete', 'checkpoint', 'operator']);
             $autoFinished = $service->finishIfComplete($race, $timing, $request->user());
-            $label = $timing->entry->displayName().($timing->entry->bib_number !== null ? " (#{$timing->entry->bib_number})" : '');
+            $label = $timing->entry->displayName().(null !== $timing->entry->bib_number ? " (#{$timing->entry->bib_number})" : '');
 
             return response()->json([
                 'timing' => $data->timing($timing),
@@ -137,7 +138,7 @@ class TimingController extends Controller
     {
         Gate::authorize('manage-race', $race);
         abort_unless($timing->race_id === $race->id, 404);
-        if (! $request->user()->isAdmin()) {
+        if (!$request->user()->isAdmin()) {
             abort_unless($timing->operator_id === $request->user()->id, 403);
         }
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);

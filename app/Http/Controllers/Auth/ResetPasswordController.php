@@ -32,7 +32,7 @@ class ResetPasswordController extends Controller
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
 
-        $status = Password::reset([...$data, 'is_active' => true], function (User $user, string $password): void {
+        $status = Password::reset([...$data, 'is_active' => true], static function (User $user, string $password): void {
             $user->forceFill([
                 'password' => Hash::make($password),
                 'remember_token' => Str::random(60),
@@ -42,7 +42,7 @@ class ResetPasswordController extends Controller
             event(new PasswordReset($user));
         });
 
-        return $status === Password::PASSWORD_RESET
+        return Password::PASSWORD_RESET === $status
             ? redirect()->route('login')->with('success', __($status))
             : back()->withErrors(['email' => __($status)]);
     }

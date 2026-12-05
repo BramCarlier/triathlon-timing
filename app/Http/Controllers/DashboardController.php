@@ -10,7 +10,7 @@ class DashboardController extends Controller
 {
     public function __invoke(Request $request): RedirectResponse
     {
-        return $request->user()->role === UserRole::Athlete
+        return UserRole::Athlete === $request->user()->role
             ? redirect()->route('athlete.dashboard')
             : redirect()->route('races.index');
     }

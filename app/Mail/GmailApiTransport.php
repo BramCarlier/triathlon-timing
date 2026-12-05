@@ -46,7 +46,7 @@ class GmailApiTransport extends AbstractTransport
             throw new TransportException('Gmail API token connection failed. Check outbound HTTPS and DNS.');
         }
 
-        if (! $response->successful()) {
+        if (!$response->successful()) {
             $reason = match ($response->json('error')) {
                 'invalid_grant' => 'Google authorization expired or was revoked. Reconnect the sending account.',
                 'invalid_client' => 'Google OAuth client credentials were rejected.',
@@ -56,7 +56,7 @@ class GmailApiTransport extends AbstractTransport
         }
 
         $token = $response->json('access_token');
-        if (! is_string($token) || $token === '') {
+        if (!\is_string($token) || '' === $token) {
             throw new TransportException('Google returned no access token.');
         }
 
@@ -65,21 +65,21 @@ class GmailApiTransport extends AbstractTransport
 
     protected function doSend(SentMessage $message): void
     {
-        if (strcasecmp($message->getEnvelope()->getSender()->getAddress(), $this->settings['sender'] ?? '') !== 0) {
+        if (0 !== strcasecmp($message->getEnvelope()->getSender()->getAddress(), $this->settings['sender'] ?? '')) {
             throw new TransportException('The From address must match GMAIL_SENDER.');
         }
 
         $email = $message->getOriginalMessage();
-        if (! $email instanceof Email) {
+        if (!$email instanceof Email) {
             throw new TransportException('Gmail API requires a MIME Email message.');
         }
         foreach ($email->getFrom() as $from) {
-            if (strcasecmp($from->getAddress(), $this->settings['sender']) !== 0) {
+            if (0 !== strcasecmp($from->getAddress(), $this->settings['sender'])) {
                 throw new TransportException('The From address must match GMAIL_SENDER.');
             }
         }
-        $visible = array_map(fn ($address) => $address->getAddress(), [...$email->getTo(), ...$email->getCc()]);
-        $recipients = array_map(fn ($address) => $address->getAddress(), $message->getEnvelope()->getRecipients());
+        $visible = array_map(static fn ($address) => $address->getAddress(), [...$email->getTo(), ...$email->getCc()]);
+        $recipients = array_map(static fn ($address) => $address->getAddress(), $message->getEnvelope()->getRecipients());
         if (array_diff($visible, $recipients)) {
             throw new TransportException('Gmail API does not support an envelope excluding visible recipients.');
         }
@@ -96,12 +96,13 @@ class GmailApiTransport extends AbstractTransport
         try {
             // Do not automatically retry sends: a timeout can occur after Google accepted a message.
             $response = Http::withToken($token)->connectTimeout(5)->timeout(15)
-                ->post('https://gmail.googleapis.com/gmail/v1/users/'.rawurlencode($this->settings['sender']).'/messages/send', ['raw' => $raw]);
+                ->post('https://gmail.googleapis.com/gmail/v1/users/'.rawurlencode($this->settings['sender']).'/messages/send', ['raw' => $raw])
+            ;
         } catch (\Throwable) {
             throw new TransportException('Gmail API send connection failed; delivery is unconfirmed. Check Gmail Sent before resending.');
         }
 
-        if (! $response->successful()) {
+        if (!$response->successful()) {
             $reason = match ($response->status()) {
                 401 => 'Google authorization was rejected. Reconnect the sending account.',
                 403 => 'Google denied sending. Check Gmail API activation, gmail.send permission, sending account and quota.',
@@ -110,7 +111,7 @@ class GmailApiTransport extends AbstractTransport
             };
             throw new TransportException($reason);
         }
-        if (! is_string($response->json('id')) || $response->json('id') === '') {
+        if (!\is_string($response->json('id')) || '' === $response->json('id')) {
             throw new TransportException('Gmail API returned no message ID; delivery is unconfirmed.');
         }
     }

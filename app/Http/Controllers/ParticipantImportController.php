@@ -38,7 +38,7 @@ class ParticipantImportController extends Controller
         $path = $file->storeAs('imports', $token.'.'.($file->extension() ?: 'txt'), 'local');
         $rows = $importer->parse(Storage::disk('local')->path($path), $file->getClientOriginalName());
         $preview = $importer->preview($rows);
-        $batch = ImportBatch::create(['token' => $token, 'race_id' => $race->id, 'user_id' => $request->user()->id, 'original_name' => $file->getClientOriginalName(), 'stored_path' => $path, 'row_count' => count($rows), 'preview' => $preview, 'warnings' => $preview['warnings'], 'expires_at' => now()->addHours(6)]);
+        $batch = ImportBatch::create(['token' => $token, 'race_id' => $race->id, 'user_id' => $request->user()->id, 'original_name' => $file->getClientOriginalName(), 'stored_path' => $path, 'row_count' => \count($rows), 'preview' => $preview, 'warnings' => $preview['warnings'], 'expires_at' => now()->addHours(6)]);
 
         return Inertia::render('Participants/Import', ['race' => $race, 'batch' => $batch]);
     }
@@ -48,7 +48,7 @@ class ParticipantImportController extends Controller
         Gate::authorize('manage-race', $race);
         abort_unless(request()->user()->isAdmin(), 403);
         $this->ensureRegistrationOpen($race);
-        abort_unless($batch->race_id === $race->id && $batch->user_id === $request->user()->id && $batch->status === 'preview' && (! $batch->expires_at || $batch->expires_at->isFuture()), 404);
+        abort_unless($batch->race_id === $race->id && $batch->user_id === $request->user()->id && 'preview' === $batch->status && (!$batch->expires_at || $batch->expires_at->isFuture()), 404);
         $rows = $importer->parse(Storage::disk('local')->path($batch->stored_path), $batch->original_name);
         $result = $importer->import($race, $rows);
         $batch->update(['status' => 'imported']);
@@ -60,9 +60,7 @@ class ParticipantImportController extends Controller
     private function ensureRegistrationOpen(Race $race): void
     {
         if ($race->started_at) {
-            throw ValidationException::withMessages([
-                'race' => __('Participant registration is locked after the race starts.'),
-            ]);
+            throw ValidationException::withMessages(['race' => __('Participant registration is locked after the race starts.')]);
         }
     }
 

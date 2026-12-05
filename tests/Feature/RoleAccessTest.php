@@ -7,17 +7,22 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class RoleAccessTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class RoleAccessTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_athlete_cannot_open_admin_user_management(): void
+    public function testAthleteCannotOpenAdminUserManagement(): void
     {
         $athlete = User::factory()->create(['role' => UserRole::Athlete]);
         $this->actingAs($athlete)->get('/users')->assertForbidden();
     }
 
-    public function test_admin_can_open_user_management(): void
+    public function testAdminCanOpenUserManagement(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $this->actingAs($admin)->get('/users')->assertOk();

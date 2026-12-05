@@ -13,29 +13,30 @@ class AthleteLookupService
         $search = trim($search);
         $bib = trim($bib);
         $tokens = mb_strlen($search) >= 2
-            ? (preg_split('/\\s+/', mb_strtolower($search), -1, PREG_SPLIT_NO_EMPTY) ?: [])
+            ? (preg_split('/\s+/', mb_strtolower($search), -1, \PREG_SPLIT_NO_EMPTY) ?: [])
             : [];
 
         return Athlete::query()
             ->with(['memberships.entry.race:id,name,event_date'])
-            ->when($tokens || $bib !== '', function ($query) use ($tokens, $bib) {
-                $query->where(function ($match) use ($tokens, $bib) {
+            ->when($tokens || '' !== $bib, static function ($query) use ($tokens, $bib) {
+                $query->where(static function ($match) use ($tokens, $bib) {
                     if ($tokens) {
-                        $match->where(function ($textQuery) use ($tokens) {
+                        $match->where(static function ($textQuery) use ($tokens) {
                             foreach ($tokens as $token) {
-                                $textQuery->where(function ($part) use ($token) {
+                                $textQuery->where(static function ($part) use ($token) {
                                     $like = '%'.$token.'%';
                                     $part->whereRaw('LOWER(first_name) LIKE ?', [$like])
                                         ->orWhereRaw('LOWER(last_name) LIKE ?', [$like])
-                                        ->orWhereRaw('LOWER(COALESCE(email, \'\')) LIKE ?', [$like]);
+                                        ->orWhereRaw('LOWER(COALESCE(email, \'\')) LIKE ?', [$like])
+                                    ;
                                 });
                             }
                         });
                     }
 
-                    if ($bib !== '') {
+                    if ('' !== $bib) {
                         $method = $tokens ? 'orWhereHas' : 'whereHas';
-                        $match->{$method}('memberships.entry', fn ($entry) => $entry->where('bib_number', 'like', '%'.$bib.'%'));
+                        $match->{$method}('memberships.entry', static fn ($entry) => $entry->where('bib_number', 'like', '%'.$bib.'%'));
                     }
                 });
             })
@@ -44,16 +45,18 @@ class AthleteLookupService
             ->orderBy('first_name')
             ->limit($limit)
             ->get()
-            ->map(function (Athlete $athlete) use ($race) {
+            ->map(static function (Athlete $athlete) use ($race) {
                 $entries = $athlete->memberships
                     ->pluck('entry')
-                    ->filter();
+                    ->filter()
+                ;
                 $races = $entries
                     ->pluck('race')
                     ->filter()
                     ->unique('id')
                     ->sortByDesc('event_date')
-                    ->values();
+                    ->values()
+                ;
 
                 return [
                     'id' => $athlete->id,
@@ -64,13 +67,13 @@ class AthleteLookupService
                     'club' => $athlete->club,
                     'race_count' => $races->count(),
                     'already_in_race' => $races->contains('id', $race->id),
-                    'races' => $races->take(3)->map(fn ($item) => [
+                    'races' => $races->take(3)->map(static fn ($item) => [
                         'id' => $item->id,
                         'name' => $item->name,
                         'event_date' => $item->event_date?->toDateString() ?? (string) $item->event_date,
                     ])->all(),
                     'recent_bibs' => $entries
-                        ->sortByDesc(fn ($entry) => $entry->race?->event_date)
+                        ->sortByDesc(static fn ($entry) => $entry->race?->event_date)
                         ->pluck('bib_number')
                         ->filter()
                         ->unique()

@@ -12,7 +12,8 @@ class ResultsPdfController extends Controller
     public function publicDownload(string $token, ResultsPdfService $pdf): Response
     {
         $race = Race::where('public_results_token', $token)
-            ->whereNotNull('results_published_at')->firstOrFail();
+            ->whereNotNull('results_published_at')->firstOrFail()
+        ;
 
         return $pdf->download($race);
     }

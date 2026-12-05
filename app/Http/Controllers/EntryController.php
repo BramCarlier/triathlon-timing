@@ -31,11 +31,12 @@ class EntryController extends Controller
         abort_unless($request->user()->isAdmin(), 403);
         $search = trim((string) $request->query('search'));
         $pattern = Like::contains($search);
-        $entries = $race->entries()->with('members.athlete')->when($search, function ($q) use ($pattern) {
-            $q->where(function ($query) use ($pattern) {
+        $entries = $race->entries()->with('members.athlete')->when($search, static function ($q) use ($pattern) {
+            $q->where(static function ($query) use ($pattern) {
                 $query->where('bib_number', 'like', $pattern)
                     ->orWhere('team_name', 'like', $pattern)
-                    ->orWhereHas('members.athlete', fn ($athlete) => $athlete->where('first_name', 'like', $pattern)->orWhere('last_name', 'like', $pattern));
+                    ->orWhereHas('members.athlete', static fn ($athlete) => $athlete->where('first_name', 'like', $pattern)->orWhere('last_name', 'like', $pattern))
+                ;
             });
         })->orderByBib()->paginate(50)->withQueryString();
 
@@ -120,24 +121,24 @@ class EntryController extends Controller
         }
         $data = $request->validate([
             'bib_number' => ['nullable', 'string', 'max:32', Rule::unique('entries')->where('race_id', $race->id)->ignore($entry->id)],
-            'team_name' => [$entry->type === EntryType::Relay ? 'required' : 'nullable', 'string', 'max:255'],
+            'team_name' => [EntryType::Relay === $entry->type ? 'required' : 'nullable', 'string', 'max:255'],
             'category' => ['nullable', 'string', 'max:100'], 'status' => ['required', Rule::enum(EntryStatus::class)],
             'reason' => ['nullable', 'string', 'max:1000'],
             'athletes' => ['required', 'array'], 'athletes.*.id' => ['required', 'integer', 'distinct'],
             'athletes.*.first_name' => ['required', 'string', 'max:100'], 'athletes.*.last_name' => ['nullable', 'string', 'max:100'],
             'athletes.*.email' => ['nullable', 'email', 'max:255'], 'athletes.*.club' => ['nullable', 'string', 'max:255'],
         ]);
-        DB::transaction(function () use ($request, $entry, $data) {
+        DB::transaction(static function () use ($request, $entry, $data) {
             $entry = Entry::lockForUpdate()->findOrFail($entry->id);
-            $snapshot = fn () => ['entry' => $entry->only(['bib_number', 'team_name', 'category', 'status']),
+            $snapshot = static fn () => ['entry' => $entry->only(['bib_number', 'team_name', 'category', 'status']),
                 'athletes' => $entry->members()->with('athlete')->get()->pluck('athlete')->unique('id')->values()->map->only(['id', 'first_name', 'last_name', 'email', 'club'])->all()];
             $before = $snapshot();
             $ids = $entry->members()->pluck('athlete_id')->unique()->sort()->values()->all();
-            $provided = collect($data['athletes'])->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+            $provided = collect($data['athletes'])->pluck('id')->map(static fn ($id) => (int) $id)->sort()->values()->all();
             if ($ids !== $provided) {
                 throw ValidationException::withMessages(['athletes' => __('Edit the existing athletes; changing relay membership requires official review.')]);
             }
-            if ($data['status'] === 'dns') {
+            if ('dns' === $data['status']) {
                 app(TimingService::class)->clearForDns($entry, $request->user());
             }
             foreach ($data['athletes'] as $person) {
@@ -178,15 +179,15 @@ class EntryController extends Controller
             'reason' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        DB::transaction(function () use ($request, $entry, $data) {
+        DB::transaction(static function () use ($request, $entry, $data) {
             $entry = Entry::lockForUpdate()->findOrFail($entry->id);
-            $snapshot = fn () => [
+            $snapshot = static fn () => [
                 'entry' => $entry->only(['bib_number', 'team_name', 'category', 'status']),
                 'athletes' => $entry->members()->with('athlete')->get()->pluck('athlete')->unique('id')->values()->map->only(['id', 'first_name', 'last_name', 'email', 'club'])->all(),
             ];
             $before = $snapshot();
 
-            if ($data['status'] === 'dns') {
+            if ('dns' === $data['status']) {
                 app(TimingService::class)->clearForDns($entry, $request->user());
             }
 
@@ -206,32 +207,29 @@ class EntryController extends Controller
     private function ensureRegistrationOpen(Race $race): void
     {
         if ($race->started_at) {
-            throw ValidationException::withMessages([
-                'race' => 'Participant registration is locked after the race starts.',
-            ]);
+            throw ValidationException::withMessages(['race' => 'Participant registration is locked after the race starts.']);
         }
     }
 
     private function athlete(array $data, Race $race): Athlete
     {
-        $athlete = ! empty($data['athlete_id'])
+        $athlete = !empty($data['athlete_id'])
             ? Athlete::findOrFail((int) $data['athlete_id'])
             : null;
 
-        $email = ! empty($data['email']) ? strtolower(trim((string) $data['email'])) : null;
-        if (! $athlete && $email) {
+        $email = !empty($data['email']) ? strtolower(trim((string) $data['email'])) : null;
+        if (!$athlete && $email) {
             $athlete = Athlete::where('email', $email)->first();
         }
 
         if ($athlete) {
             $alreadyRegistered = $athlete->memberships()
-                ->whereHas('entry', fn ($query) => $query->where('race_id', $race->id))
-                ->exists();
+                ->whereHas('entry', static fn ($query) => $query->where('race_id', $race->id))
+                ->exists()
+            ;
 
             if ($alreadyRegistered) {
-                throw ValidationException::withMessages([
-                    'members' => "{$athlete->full_name} is already registered in this race. Reuse is intended for a different race.",
-                ]);
+                throw ValidationException::withMessages(['members' => "{$athlete->full_name} is already registered in this race. Reuse is intended for a different race."]);
             }
 
             return $athlete;

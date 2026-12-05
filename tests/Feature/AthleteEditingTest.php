@@ -13,7 +13,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
 
-class AthleteEditingTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class AthleteEditingTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -31,7 +36,7 @@ class AthleteEditingTest extends TestCase
         return [$admin, $race, $entry, $athlete];
     }
 
-    public function test_first_name_only_athlete_can_receive_change_and_clear_a_bib(): void
+    public function testFirstNameOnlyAthleteCanReceiveChangeAndClearABib(): void
     {
         [$admin, $race, $entry, $athlete] = $this->fixture();
         $otherRace = Race::create(['name' => 'Other race', 'slug' => 'other-race', 'event_date' => '2026-10-01', 'created_by' => $admin->id]);
@@ -45,18 +50,18 @@ class AthleteEditingTest extends TestCase
                 'status' => 'registered',
                 'athletes' => [['id' => $athlete->id, 'first_name' => 'Alex', 'last_name' => '']],
             ])->assertSessionHasNoErrors();
-            $this->assertSame($bib, $entry->fresh()->bib_number);
-            $this->assertSame('', $athlete->fresh()->last_name);
+            self::assertSame($bib, $entry->fresh()->bib_number);
+            self::assertSame('', $athlete->fresh()->last_name);
         }
 
-        $this->assertSame('007', $otherEntry->fresh()->bib_number);
-        $this->assertSame($memberships, $entry->members()->pluck('id')->all());
+        self::assertSame('007', $otherEntry->fresh()->bib_number);
+        self::assertSame($memberships, $entry->members()->pluck('id')->all());
         $this->assertDatabaseCount('athletes', 1);
         $this->assertDatabaseCount('entry_changes', 3);
-        $this->assertSame('007', EntryChange::orderBy('id')->first()->after['entry']['bib_number']);
+        self::assertSame('007', EntryChange::orderBy('id')->first()->after['entry']['bib_number']);
     }
 
-    public function test_bib_edits_during_and_after_a_race_preserve_recorded_times(): void
+    public function testBibEditsDuringAndAfterARacePreserveRecordedTimes(): void
     {
         Event::fake();
         [$admin, $race, $entry, $athlete] = $this->fixture();
@@ -72,22 +77,22 @@ class AthleteEditingTest extends TestCase
                 'bib_number' => $bib, 'status' => 'registered',
                 'athletes' => [['id' => $athlete->id, 'first_name' => 'Ignored']],
             ])->assertSessionHasNoErrors();
-            $this->assertSame($bib, $entry->fresh()->bib_number);
-            $this->assertSame('Alex', $athlete->fresh()->first_name);
-            $this->assertSame($timings, $entry->timings()->get()->toArray());
+            self::assertSame($bib, $entry->fresh()->bib_number);
+            self::assertSame('Alex', $athlete->fresh()->first_name);
+            self::assertSame($timings, $entry->timings()->get()->toArray());
             $result = app(ResultsService::class)->rows($race)[0];
-            $this->assertSame($bib, $result['bib_number']);
-            $this->assertSame(120000, $result['total_ms']);
+            self::assertSame($bib, $result['bib_number']);
+            self::assertSame(120000, $result['total_ms']);
         }
 
         $change = EntryChange::latest('id')->first();
-        $this->assertSame('007', $change->before['entry']['bib_number']);
-        $this->assertSame('042', $change->after['entry']['bib_number']);
-        $this->assertSame('Participant details updated', $change->reason);
-        $this->assertSame($admin->id, $change->user_id);
+        self::assertSame('007', $change->before['entry']['bib_number']);
+        self::assertSame('042', $change->after['entry']['bib_number']);
+        self::assertSame('Participant details updated', $change->reason);
+        self::assertSame($admin->id, $change->user_id);
     }
 
-    public function test_duplicate_bibs_are_rejected_before_and_after_start(): void
+    public function testDuplicateBibsAreRejectedBeforeAndAfterStart(): void
     {
         [, $race, $entry, $athlete] = $this->fixture();
         $race->entries()->create(['type' => 'solo', 'bib_number' => '007']);
@@ -97,12 +102,12 @@ class AthleteEditingTest extends TestCase
                 'bib_number' => '007', 'status' => 'registered', 'reason' => 'Assign bib',
                 'athletes' => [$athlete->only(['id', 'first_name', 'last_name'])],
             ])->assertSessionHasErrors('bib_number');
-            $this->assertNull($entry->fresh()->bib_number);
+            self::assertNull($entry->fresh()->bib_number);
         }
         $this->assertDatabaseCount('entry_changes', 0);
     }
 
-    public function test_status_only_correction_keeps_the_existing_bib(): void
+    public function testStatusOnlyCorrectionKeepsTheExistingBib(): void
     {
         [, $race, $entry] = $this->fixture();
         $race->update(['started_at' => now()]);
@@ -110,17 +115,17 @@ class AthleteEditingTest extends TestCase
         $this->put("/races/{$race->id}/participants/{$entry->id}", [
             'status' => 'dnf', 'reason' => 'Withdrew during bike',
         ])->assertSessionHasNoErrors();
-        $this->assertSame('007', $entry->fresh()->bib_number);
-        $this->assertSame('dnf', $entry->fresh()->status->value);
+        self::assertSame('007', $entry->fresh()->bib_number);
+        self::assertSame('dnf', $entry->fresh()->status->value);
     }
 
-    public function test_an_entry_cannot_be_edited_through_another_race(): void
+    public function testAnEntryCannotBeEditedThroughAnotherRace(): void
     {
         [$admin, $race, $entry] = $this->fixture();
         $otherRace = Race::create(['name' => 'Other race', 'slug' => 'other-race', 'event_date' => '2026-10-01', 'created_by' => $admin->id]);
         $this->put("/races/{$otherRace->id}/participants/{$entry->id}", [
             'bib_number' => '007', 'status' => 'registered', 'reason' => 'Assign bib',
         ])->assertNotFound();
-        $this->assertNull($entry->fresh()->bib_number);
+        self::assertNull($entry->fresh()->bib_number);
     }
 }

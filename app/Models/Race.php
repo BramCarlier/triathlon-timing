@@ -27,7 +27,7 @@ class Race extends Model
 
     protected static function booted(): void
     {
-        static::creating(function (Race $race) {
+        static::creating(static function (Race $race) {
             $race->public_timing_token ??= (string) Str::uuid();
         });
     }
@@ -76,6 +76,6 @@ class Race extends Model
 
     public function isRunning(): bool
     {
-        return $this->status === RaceStatus::Running && $this->started_at !== null;
+        return RaceStatus::Running === $this->status && null !== $this->started_at;
     }
 }

@@ -12,8 +12,8 @@ class TimingRecord extends Model
 {
     protected static function booted(): void
     {
-        static::saved(fn (self $model) => ResultsCache::bump($model->race_id));
-        static::deleted(fn (self $model) => ResultsCache::bump($model->race_id));
+        static::saved(static fn (self $model) => ResultsCache::bump($model->race_id));
+        static::deleted(static fn (self $model) => ResultsCache::bump($model->race_id));
     }
 
     protected $fillable = ['client_uuid', 'race_id', 'entry_id', 'checkpoint_id', 'athlete_id', 'operator_id', 'recorded_at', 'elapsed_ms', 'source', 'status', 'warning_acknowledged', 'notes', 'voided_at', 'voided_by'];

@@ -16,11 +16,11 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withMiddleware(function (Middleware $middleware): void {
+    ->withMiddleware(static function (Middleware $middleware): void {
         $middleware->web(append: [SetLocale::class, HandleInertiaRequests::class, ForcePasswordChange::class]);
         $middleware->appendToPriorityList(StartSession::class, SetLocale::class);
         $middleware->alias(['role' => RoleMiddleware::class, 'permission' => PermissionMiddleware::class]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
-        //
-    })->create();
+    ->withExceptions(static function (Exceptions $exceptions): void {
+    })->create()
+;

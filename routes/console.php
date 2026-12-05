@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schedule;
 
 Schedule::command('model:prune')->daily();
 
-Schedule::call(function () {
+Schedule::call(static function () {
     Cache::put('health.scheduler', now()->toISOString(), 600);
     RecordQueueHeartbeat::dispatch();
 })->everyMinute()->name('timing-heartbeats')->withoutOverlapping();

@@ -13,7 +13,8 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory;
+    use Notifiable;
 
     protected $attributes = ['is_active' => true, 'force_password_change' => false];
 
@@ -36,7 +37,7 @@ class User extends Authenticatable
         if ($this->isAdmin()) {
             return Permissions::all();
         }
-        if (! $this->isRaceStaff()) {
+        if (!$this->isRaceStaff()) {
             return [];
         }
         $role = $this->access_role_id ? $this->accessRole : AccessRole::where('is_default', true)->first();
@@ -46,7 +47,7 @@ class User extends Authenticatable
 
     public function hasPermission(string $permission): bool
     {
-        return $this->isAdmin() || in_array($permission, $this->effectivePermissions(), true);
+        return $this->isAdmin() || \in_array($permission, $this->effectivePermissions(), true);
     }
 
     public function athlete(): BelongsTo
@@ -66,11 +67,11 @@ class User extends Authenticatable
 
     public function isAdmin(): bool
     {
-        return $this->role === UserRole::Admin;
+        return UserRole::Admin === $this->role;
     }
 
     public function isRaceStaff(): bool
     {
-        return in_array($this->role, [UserRole::Admin, UserRole::Official], true);
+        return \in_array($this->role, [UserRole::Admin, UserRole::Official], true);
     }
 }

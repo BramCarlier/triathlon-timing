@@ -18,7 +18,12 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-class AutomaticDnfTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class AutomaticDnfTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -34,7 +39,7 @@ class AutomaticDnfTest extends TestCase
         return compact('admin', 'race', 'swim', 'finish', 'entry');
     }
 
-    public function test_finishing_marks_only_competing_entries_without_an_active_finish_and_keeps_their_times(): void
+    public function testFinishingMarksOnlyCompetingEntriesWithoutAnActiveFinishAndKeepsTheirTimes(): void
     {
         extract($this->fixture());
         $service = app(TimingService::class);
@@ -52,30 +57,30 @@ class AutomaticDnfTest extends TestCase
         $otherRace = Race::create(['name' => 'Other', 'slug' => 'other', 'event_date' => '2026-09-28', 'created_by' => $admin->id]);
         $otherEntry = $otherRace->entries()->create(['type' => 'solo']);
 
-        $this->actingAs($admin)->post("/races/$race->id/finish")->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post("/races/{$race->id}/finish")->assertSessionHasNoErrors();
         foreach ([$entry, $untimed, $voided] as $unfinished) {
-            $this->assertTrue($unfinished->fresh()->isAutomaticDnf());
+            self::assertTrue($unfinished->fresh()->isAutomaticDnf());
             $this->assertDatabaseHas('entry_changes', ['entry_id' => $unfinished->id, 'user_id' => $admin->id, 'reason' => 'Marked DNF automatically: race finished without a finish time.']);
         }
-        $this->assertSame('preserved', $entry->fresh()->metadata['custom']);
-        $this->assertSame('registered', $finisher->fresh()->status->value);
+        self::assertSame('preserved', $entry->fresh()->metadata['custom']);
+        self::assertSame('registered', $finisher->fresh()->status->value);
         foreach ($excluded as $status => $unchanged) {
-            $this->assertSame($status, $unchanged->fresh()->status->value);
-            $this->assertFalse($unchanged->fresh()->isAutomaticDnf());
+            self::assertSame($status, $unchanged->fresh()->status->value);
+            self::assertFalse($unchanged->fresh()->isAutomaticDnf());
         }
-        $this->assertSame('registered', $otherEntry->fresh()->status->value);
-        $this->assertSame('recorded', $swimTime->fresh()->status->value);
+        self::assertSame('registered', $otherEntry->fresh()->status->value);
+        self::assertSame('recorded', $swimTime->fresh()->status->value);
         $row = collect(app(ResultsService::class)->filtered($race->fresh()))->firstWhere('id', $entry->id);
-        $this->assertSame('DNF', $row['result_status']);
-        $this->assertSame(10000, $row['splits'][0]['elapsed_ms']);
-        $this->assertNull($row['total_ms']);
+        self::assertSame('DNF', $row['result_status']);
+        self::assertSame(10000, $row['splits'][0]['elapsed_ms']);
+        self::assertNull($row['total_ms']);
         $finishedAt = $race->fresh()->finished_at;
-        $this->post("/races/$race->id/finish")->assertSessionHasNoErrors();
-        $this->assertSame(3, EntryChange::count());
-        $this->assertEquals($finishedAt, $race->fresh()->finished_at);
+        $this->post("/races/{$race->id}/finish")->assertSessionHasNoErrors();
+        self::assertSame(3, EntryChange::count());
+        self::assertSame($finishedAt, $race->fresh()->finished_at);
     }
 
-    public function test_a_finish_captured_offline_before_closing_restores_only_automatic_dnf(): void
+    public function testAFinishCapturedOfflineBeforeClosingRestoresOnlyAutomaticDnf(): void
     {
         extract($this->fixture());
         $capturedAt = now()->subSeconds(2);
@@ -85,45 +90,45 @@ class AutomaticDnfTest extends TestCase
         $timing = app(TimingService::class)->record($race, $entry, $finish, $admin, [
             'client_uuid' => (string) Str::uuid(), 'source' => 'offline', 'observed_at' => $capturedAt->toISOString(),
         ]);
-        $this->assertSame('recorded', $timing->status->value);
-        $this->assertSame('registered', $entry->fresh()->status->value);
-        $this->assertArrayNotHasKey('automatic_dnf', $entry->fresh()->metadata);
-        $this->assertSame('FINISHED', app(ResultsService::class)->filtered($race->fresh())[0]['result_status']);
-        $this->assertEquals($finishedAt, $race->fresh()->finished_at);
-        $this->assertSame(2, EntryChange::count());
+        self::assertSame('recorded', $timing->status->value);
+        self::assertSame('registered', $entry->fresh()->status->value);
+        self::assertArrayNotHasKey('automatic_dnf', $entry->fresh()->metadata);
+        self::assertSame('FINISHED', app(ResultsService::class)->filtered($race->fresh())[0]['result_status']);
+        self::assertSame($finishedAt, $race->fresh()->finished_at);
+        self::assertSame(2, EntryChange::count());
     }
 
-    public function test_late_offline_split_keeps_dnf_and_a_post_finish_observation_is_rejected(): void
+    public function testLateOfflineSplitKeepsDnfAndAPostFinishObservationIsRejected(): void
     {
         extract($this->fixture());
         $capturedAt = now()->subSeconds(2);
         app(RaceClockService::class)->finish($race, $admin);
         $this->travel(10)->seconds();
         app(TimingService::class)->record($race, $entry, $swim, $admin, ['client_uuid' => (string) Str::uuid(), 'source' => 'offline', 'observed_at' => $capturedAt->toISOString()]);
-        $this->assertTrue($entry->fresh()->isAutomaticDnf());
+        self::assertTrue($entry->fresh()->isAutomaticDnf());
         $this->expectException(TimingConflictException::class);
         app(TimingService::class)->record($race, $entry, $finish, $admin, ['client_uuid' => (string) Str::uuid(), 'source' => 'offline', 'observed_at' => now()->toISOString()]);
     }
 
-    public function test_finish_correction_restores_automatic_dnf_but_preserves_explicit_dnf(): void
+    public function testFinishCorrectionRestoresAutomaticDnfButPreservesExplicitDnf(): void
     {
         extract($this->fixture());
         $manualDnf = $race->entries()->create(['type' => 'solo', 'status' => 'dnf']);
         app(RaceClockService::class)->finish($race, $admin);
         app(TimingService::class)->correct($race, $entry, $finish, $admin, 20000);
         app(TimingService::class)->correct($race, $manualDnf, $finish, $admin, 21000);
-        $this->assertSame('registered', $entry->fresh()->status->value);
-        $this->assertSame('dnf', $manualDnf->fresh()->status->value);
+        self::assertSame('registered', $entry->fresh()->status->value);
+        self::assertSame('dnf', $manualDnf->fresh()->status->value);
     }
 
-    public function test_explicit_status_changes_cancel_automatic_recovery(): void
+    public function testExplicitStatusChangesCancelAutomaticRecovery(): void
     {
         extract($this->fixture());
         $capturedAt = now()->subSeconds(2);
         app(RaceClockService::class)->finish($race, $admin);
-        $this->actingAs($admin)->put("/races/$race->id/participants/$entry->id", ['status' => 'registered'])->assertSessionHasNoErrors();
-        $this->put("/races/$race->id/participants/$entry->id", ['status' => 'dnf'])->assertSessionHasNoErrors();
-        $this->assertFalse($entry->fresh()->isAutomaticDnf());
+        $this->actingAs($admin)->put("/races/{$race->id}/participants/{$entry->id}", ['status' => 'registered'])->assertSessionHasNoErrors();
+        $this->put("/races/{$race->id}/participants/{$entry->id}", ['status' => 'dnf'])->assertSessionHasNoErrors();
+        self::assertFalse($entry->fresh()->isAutomaticDnf());
         $this->expectException(TimingConflictException::class);
         app(TimingService::class)->record($race, $entry, $finish, $admin, ['client_uuid' => (string) Str::uuid(), 'source' => 'offline', 'observed_at' => $capturedAt->toISOString()]);
     }

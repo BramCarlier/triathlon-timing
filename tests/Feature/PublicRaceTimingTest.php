@@ -11,11 +11,16 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class PublicRaceTimingTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class PublicRaceTimingTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_race_day_link_is_available_without_an_account_and_can_record_a_time(): void
+    public function testRaceDayLinkIsAvailableWithoutAnAccountAndCanRecordATime(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $race = Race::create([
@@ -45,17 +50,18 @@ class PublicRaceTimingTest extends TestCase
             ]);
         }
 
-        $this->assertNotNull($race->public_timing_token);
+        self::assertNotNull($race->public_timing_token);
 
         $this->get("/race/{$race->public_timing_token}")
             ->assertOk()
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
-            ->assertInertia(fn (Assert $page) => $page
+            ->assertInertia(static fn (Assert $page) => $page
                 ->component('Races/PublicTiming')
                 ->where('race.name', 'Simple Race')
                 ->where('auth.user', null)
                 ->has('participants', 1)
-                ->has('race.checkpoints', 1));
+                ->has('race.checkpoints', 1))
+        ;
 
         $skipped = $race->checkpoints()->create([
             'name' => 'Swim Exit', 'code' => 'SWIM_EXIT', 'sequence' => 5,
@@ -79,7 +85,7 @@ class PublicRaceTimingTest extends TestCase
         ]);
     }
 
-    public function test_public_offline_upload_window_and_duplicate_recovery(): void
+    public function testPublicOfflineUploadWindowAndDuplicateRecovery(): void
     {
         $at = now()->startOfSecond();
         $this->travelTo($at);
@@ -111,7 +117,8 @@ class PublicRaceTimingTest extends TestCase
 
         $this->postJson($endpoint, $tap)->assertOk()
             ->assertJsonPath('timing.client_uuid', $tap['client_uuid'])
-            ->assertJsonPath('timing.elapsed_ms', 1_800_000);
+            ->assertJsonPath('timing.elapsed_ms', 1_800_000)
+        ;
         $this->postJson($endpoint, $tap)->assertOk()->assertJsonPath('timing.client_uuid', $tap['client_uuid']);
         $this->postJson($endpoint, array_replace($tap, ['client_uuid' => (string) Str::uuid()]))->assertConflict();
         $this->postJson($endpoint, array_replace($tap, [
@@ -122,7 +129,7 @@ class PublicRaceTimingTest extends TestCase
         $this->assertDatabaseCount('timing_records', 1);
     }
 
-    public function test_publication_review_is_an_organizer_only_unfiltered_view(): void
+    public function testPublicationReviewIsAnOrganizerOnlyUnfilteredView(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $token = (string) Str::uuid();
@@ -140,18 +147,20 @@ class PublicRaceTimingTest extends TestCase
         $entry = $race->entries()->create(['type' => 'solo', 'bib_number' => '023', 'status' => 'dnf', 'metadata' => ['automatic_dnf' => true]]);
 
         $this->get("/live/{$token}")->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->component('Results/Index')->missing('publicationReview'));
+            ->assertInertia(static fn (Assert $page) => $page->component('Results/Index')->missing('publicationReview'))
+        ;
 
         $this->actingAs($admin)->get("/races/{$race->id}/results?status=FINISHED")->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
+            ->assertInertia(static fn (Assert $page) => $page
                 ->component('Results/Index')
                 ->has('results', 0)
                 ->has('publicationReview', 1)
                 ->where('publicationReview.0.entry_id', $entry->id)
-                ->where('publicationReview.0.automatic_dnf', true));
+                ->where('publicationReview.0.automatic_dnf', true))
+        ;
     }
 
-    public function test_minimal_race_creation_keeps_the_standard_distances(): void
+    public function testMinimalRaceCreationKeepsTheStandardDistances(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
 
@@ -162,17 +171,17 @@ class PublicRaceTimingTest extends TestCase
 
         $race = Race::where('name', 'Quick Race')->firstOrFail();
 
-        $this->assertSame(now('Europe/Brussels')->toDateString(), $race->event_date->format('Y-m-d'));
-        $this->assertSame(1.0, (float) $race->settings['swim_km']);
-        $this->assertSame(35.0, (float) $race->settings['bike_km']);
-        $this->assertSame(8.0, (float) $race->settings['run_km']);
-        $this->assertNotNull($race->public_timing_token);
-        $this->assertSame(1.0, (float) $race->checkpoints()->where('code', 'SWIM_FINISH')->value('distance_km'));
-        $this->assertSame(35.0, (float) $race->checkpoints()->where('code', 'BIKE_FINISH')->value('distance_km'));
-        $this->assertSame(8.0, (float) $race->checkpoints()->where('code', 'RUN_FINISH')->value('distance_km'));
+        self::assertSame(now('Europe/Brussels')->toDateString(), $race->event_date->format('Y-m-d'));
+        self::assertSame(1.0, (float) $race->settings['swim_km']);
+        self::assertSame(35.0, (float) $race->settings['bike_km']);
+        self::assertSame(8.0, (float) $race->settings['run_km']);
+        self::assertNotNull($race->public_timing_token);
+        self::assertSame(1.0, (float) $race->checkpoints()->where('code', 'SWIM_FINISH')->value('distance_km'));
+        self::assertSame(35.0, (float) $race->checkpoints()->where('code', 'BIKE_FINISH')->value('distance_km'));
+        self::assertSame(8.0, (float) $race->checkpoints()->where('code', 'RUN_FINISH')->value('distance_km'));
     }
 
-    public function test_unknown_race_day_link_does_not_expose_a_race(): void
+    public function testUnknownRaceDayLinkDoesNotExposeARace(): void
     {
         $this->get('/race/'.Str::uuid())->assertNotFound();
         $this->postJson('/race/'.Str::uuid().'/timings', [])->assertNotFound();

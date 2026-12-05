@@ -25,7 +25,9 @@ class TimingService
     /** Online taps may carry a device timestamp at most this far from the server clock. */
     public const ONLINE_TOLERANCE_MS = 10_000;
 
-    public function __construct(private readonly RaceClockService $clock) {}
+    public function __construct(private readonly RaceClockService $clock)
+    {
+    }
 
     /**
      * Record a checkpoint crossing.
@@ -41,10 +43,10 @@ class TimingService
         if ($entry->race_id !== $race->id || $checkpoint->race_id !== $race->id) {
             abort(404);
         }
-        if (! $race->started_at) {
+        if (!$race->started_at) {
             throw new TimingConflictException(__('The race clock has not started.'));
         }
-        if (! $checkpoint->is_active || $checkpoint->kind === CheckpointKind::Start) {
+        if (!$checkpoint->is_active || CheckpointKind::Start === $checkpoint->kind) {
             throw new TimingConflictException(__('This checkpoint cannot record timings.'));
         }
 
@@ -52,14 +54,14 @@ class TimingService
         $uuid = (string) $data['client_uuid'];
         $created = false;
 
-        $timing = DB::transaction(function () use ($race, $entry, $checkpoint, $operator, $data, $uuid, $source, &$created) {
+        $timing = DB::transaction(static function () use ($race, $entry, $checkpoint, $operator, $data, $uuid, $source, &$created) {
             $lockedEntry = Entry::query()->lockForUpdate()->findOrFail($entry->id);
 
             if ($existing = TimingRecord::where('client_uuid', $uuid)->first()) {
                 if ($existing->race_id !== $race->id || $existing->entry_id !== $entry->id || $existing->checkpoint_id !== $checkpoint->id || $existing->operator_id !== $operator?->id) {
                     throw new TimingConflictException(__('This timing request identifier is already in use.'));
                 }
-                if ($existing->status === TimingStatus::Voided) {
+                if (TimingStatus::Voided === $existing->status) {
                     throw new TimingConflictException(__('This time registration has been deleted. Record a new time if needed.'));
                 }
 
@@ -67,8 +69,8 @@ class TimingService
             }
 
             $race = $race->fresh();
-            $recoveringOffline = $source === TimingSource::Offline && $lockedEntry->isAutomaticDnf();
-            if (! $lockedEntry->isRegistered() && ! $recoveringOffline) {
+            $recoveringOffline = TimingSource::Offline === $source && $lockedEntry->isAutomaticDnf();
+            if (!$lockedEntry->isRegistered() && !$recoveringOffline) {
                 throw new TimingConflictException(__('This participant is marked :status. Review their status before recording.', ['status' => $lockedEntry->status->resultLabel()]));
             }
 
@@ -76,33 +78,34 @@ class TimingService
                 ->where('entry_id', $entry->id)
                 ->where('checkpoint_id', $checkpoint->id)
                 ->where('status', TimingStatus::Recorded->value)
-                ->exists();
+                ->exists()
+            ;
             if ($active) {
                 throw new TimingConflictException(__('This participant is already recorded at this checkpoint.'));
             }
 
             $serverNow = CarbonImmutable::now('UTC');
-            $observed = ! empty($data['observed_at']) ? CarbonImmutable::parse($data['observed_at'])->utc() : $serverNow;
+            $observed = !empty($data['observed_at']) ? CarbonImmutable::parse($data['observed_at'])->utc() : $serverNow;
             $started = CarbonImmutable::instance($race->started_at)->utc();
             $finished = $race->finished_at ? CarbonImmutable::instance($race->finished_at)->utc() : null;
 
-            if ($recoveringOffline && (empty($data['observed_at']) || ! $finished || $observed->greaterThan($finished))) {
+            if ($recoveringOffline && (empty($data['observed_at']) || !$finished || $observed->greaterThan($finished))) {
                 throw new TimingConflictException(__('The race has already been finished.'));
             }
-            if ($observed->greaterThan($serverNow->addSeconds(10)) && $source !== TimingSource::Manual) {
+            if ($observed->greaterThan($serverNow->addSeconds(10)) && TimingSource::Manual !== $source) {
                 throw new TimingConflictException(__('The device clock is too far ahead of the server clock.'));
             }
-            if (isset($data['max_offline_age_ms']) && $source === TimingSource::Offline
+            if (isset($data['max_offline_age_ms']) && TimingSource::Offline === $source
                 && $serverNow->diffInMilliseconds($observed, false) < -(int) $data['max_offline_age_ms']) {
                 throw new TimingConflictException(__('This saved tap is too old to upload from the race-day link. Ask the Organizer to add it as a correction.'));
             }
             if ($observed->lessThan($started)) {
                 throw new TimingConflictException(__('The recorded time is before the race start.'));
             }
-            if ($finished && $source !== TimingSource::Manual && $observed->greaterThan($finished->addSeconds(5))) {
+            if ($finished && TimingSource::Manual !== $source && $observed->greaterThan($finished->addSeconds(5))) {
                 throw new TimingConflictException(__('The race has already been finished.'));
             }
-            if ($source === TimingSource::Online && abs($observed->diffInMilliseconds($serverNow, false)) > self::ONLINE_TOLERANCE_MS) {
+            if (TimingSource::Online === $source && abs($observed->diffInMilliseconds($serverNow, false)) > self::ONLINE_TOLERANCE_MS) {
                 $observed = $serverNow;
             }
 
@@ -110,7 +113,7 @@ class TimingService
                 ? $lockedEntry->members()->where('discipline', $checkpoint->discipline->value)->first()
                 : null;
 
-            if ($checkpoint->kind === CheckpointKind::Finish) {
+            if (CheckpointKind::Finish === $checkpoint->kind) {
                 $lockedEntry->restoreAfterFinishTiming($operator);
             }
 
@@ -127,7 +130,7 @@ class TimingService
                 'elapsed_ms' => max(0, $observed->getTimestampMs() - $started->getTimestampMs()),
                 'source' => $source,
                 'status' => TimingStatus::Recorded,
-                'warning_acknowledged' => ! empty($data['override_warning']),
+                'warning_acknowledged' => !empty($data['override_warning']),
                 'notes' => $data['notes'] ?? null,
             ]);
         });
@@ -146,21 +149,22 @@ class TimingService
     public function finishIfComplete(Race $race, TimingRecord $timing, ?User $operator): bool
     {
         $timing->loadMissing('checkpoint');
-        if ($timing->checkpoint->kind !== CheckpointKind::Finish) {
+        if (CheckpointKind::Finish !== $timing->checkpoint->kind) {
             return false;
         }
 
         $race = $race->fresh();
-        if (! $race || $race->finished_at) {
+        if (!$race || $race->finished_at) {
             return false;
         }
 
         $unfinished = $race->entries()
             ->where('status', EntryStatus::Registered->value)
-            ->whereDoesntHave('timings', fn ($query) => $query
+            ->whereDoesntHave('timings', static fn ($query) => $query
                 ->where('status', TimingStatus::Recorded->value)
-                ->whereHas('checkpoint', fn ($checkpoint) => $checkpoint->where('kind', CheckpointKind::Finish->value)))
-            ->exists();
+                ->whereHas('checkpoint', static fn ($checkpoint) => $checkpoint->where('kind', CheckpointKind::Finish->value)))
+            ->exists()
+        ;
 
         if ($unfinished) {
             return false;
@@ -176,14 +180,14 @@ class TimingService
         if ($entry->race_id !== $race->id || $checkpoint->race_id !== $race->id) {
             abort(404);
         }
-        if (! $race->started_at || $checkpoint->kind === CheckpointKind::Start) {
+        if (!$race->started_at || CheckpointKind::Start === $checkpoint->kind) {
             throw new TimingConflictException(__('This checkpoint cannot be corrected.'));
         }
 
         $voided = null;
-        $timing = DB::transaction(function () use ($race, $entry, $checkpoint, $operator, $elapsedMs, $notes, &$voided) {
+        $timing = DB::transaction(static function () use ($race, $entry, $checkpoint, $operator, $elapsedMs, $notes, &$voided) {
             $lockedEntry = Entry::query()->lockForUpdate()->findOrFail($entry->id);
-            if ($lockedEntry->status === EntryStatus::Dns) {
+            if (EntryStatus::Dns === $lockedEntry->status) {
                 throw ValidationException::withMessages(['entry_id' => __('Change the participant status from DNS before adding a timing.')]);
             }
 
@@ -191,7 +195,8 @@ class TimingService
                 ->where('entry_id', $entry->id)
                 ->where('checkpoint_id', $checkpoint->id)
                 ->where('status', TimingStatus::Recorded->value)
-                ->first();
+                ->first()
+            ;
             if ($voided) {
                 $voided->forceFill([
                     'status' => TimingStatus::Voided,
@@ -206,7 +211,7 @@ class TimingService
                 ? $lockedEntry->members()->where('discipline', $checkpoint->discipline->value)->first()
                 : null;
 
-            if ($checkpoint->kind === CheckpointKind::Finish) {
+            if (CheckpointKind::Finish === $checkpoint->kind) {
                 $lockedEntry->restoreAfterFinishTiming($operator);
             }
 
@@ -236,11 +241,11 @@ class TimingService
 
     public function void(TimingRecord $timing, ?User $user, ?string $reason = null): TimingRecord
     {
-        return DB::transaction(function () use ($timing, $user, $reason) {
+        return DB::transaction(static function () use ($timing, $user, $reason) {
             // Use the same lock as recording, corrections and participant status edits.
             Entry::query()->lockForUpdate()->findOrFail($timing->entry_id);
             $timing = TimingRecord::query()->findOrFail($timing->id);
-            if ($timing->status === TimingStatus::Voided) {
+            if (TimingStatus::Voided === $timing->status) {
                 return $timing;
             }
 
@@ -250,7 +255,7 @@ class TimingService
                 'voided_by' => $user?->id,
                 'notes' => trim(($timing->notes ? $timing->notes."\n" : '').($reason ?: 'Voided by operator')),
             ])->save();
-            DB::afterCommit(fn () => RaceBroadcast::dispatch(new TimingVoided($timing)));
+            DB::afterCommit(static fn () => RaceBroadcast::dispatch(new TimingVoided($timing)));
 
             return $timing;
         });

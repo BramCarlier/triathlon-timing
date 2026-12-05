@@ -5,12 +5,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
-        Schema::table('entries', fn (Blueprint $table) => $table->string('bib_number', 32)->nullable()->change());
-        Schema::table('races', fn (Blueprint $table) => $table->softDeletes());
+        Schema::table('entries', static fn (Blueprint $table) => $table->string('bib_number', 32)->nullable()->change());
+        Schema::table('races', static fn (Blueprint $table) => $table->softDeletes());
     }
 
     public function down(): void
@@ -19,7 +18,7 @@ return new class extends Migration
         if (DB::table('entries')->whereNull('bib_number')->exists() || DB::table('races')->whereNotNull('deleted_at')->exists()) {
             throw new RuntimeException('Assign missing bibs and restore deleted races before rolling back this migration.');
         }
-        Schema::table('races', fn (Blueprint $table) => $table->dropSoftDeletes());
-        Schema::table('entries', fn (Blueprint $table) => $table->string('bib_number', 32)->nullable(false)->change());
+        Schema::table('races', static fn (Blueprint $table) => $table->dropSoftDeletes());
+        Schema::table('entries', static fn (Blueprint $table) => $table->string('bib_number', 32)->nullable(false)->change());
     }
 };

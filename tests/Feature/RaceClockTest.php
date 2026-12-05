@@ -15,11 +15,16 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class RaceClockTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class RaceClockTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_clock_timestamps_include_utc_and_finish_is_stable(): void
+    public function testClockTimestampsIncludeUtcAndFinishIsStable(): void
     {
         Event::fake();
         $admin = User::factory()->create(['role' => UserRole::Admin]);
@@ -30,18 +35,18 @@ class RaceClockTest extends TestCase
         $this->travelTo(Carbon::parse('2026-09-21T12:05:10.456Z'));
         $finished = app(RaceClockService::class)->finish($race->fresh());
         $serialized = $finished->toArray();
-        $this->assertSame('2026-09-21T12:00:00.123000Z', $serialized['started_at']);
-        $this->assertSame('2026-09-21T12:05:10.456000Z', $serialized['finished_at']);
+        self::assertSame('2026-09-21T12:00:00.123000Z', $serialized['started_at']);
+        self::assertSame('2026-09-21T12:05:10.456000Z', $serialized['finished_at']);
         $this->travel(2)->hours();
         $again = app(RaceClockService::class)->finish($finished);
-        $this->assertSame($serialized['finished_at'], $again->toArray()['finished_at']);
-        $this->actingAs($admin)->get("/races/{$race->id}/control")->assertInertia(fn (Assert $page) => $page
+        self::assertSame($serialized['finished_at'], $again->toArray()['finished_at']);
+        $this->actingAs($admin)->get("/races/{$race->id}/control")->assertInertia(static fn (Assert $page) => $page
             ->where('race.started_at', $serialized['started_at'])
             ->where('race.finished_at', $serialized['finished_at']));
         $this->travelBack();
     }
 
-    public function test_station_presence_returns_the_authoritative_finish_timestamp(): void
+    public function testStationPresenceReturnsTheAuthoritativeFinishTimestamp(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $race = Race::create(['name' => 'Finished', 'slug' => 'finished', 'event_date' => '2026-09-22', 'timezone' => 'Europe/Brussels', 'created_by' => $admin->id, 'status' => RaceStatus::Finished, 'started_at' => '2026-09-22 12:00:00.123', 'finished_at' => '2026-09-22 12:10:00.456']);
@@ -51,7 +56,7 @@ class RaceClockTest extends TestCase
         ])->assertOk()->assertJsonPath('finished_at', '2026-09-22T12:10:00.456000Z')->assertJsonPath('status', 'finished');
     }
 
-    public function test_incomplete_race_cannot_start_and_lock_setup(): void
+    public function testIncompleteRaceCannotStartAndLockSetup(): void
     {
         Event::fake();
         $admin = User::factory()->create(['role' => UserRole::Admin]);
@@ -59,31 +64,31 @@ class RaceClockTest extends TestCase
 
         try {
             app(RaceClockService::class)->start($race);
-            $this->fail('Race without athletes should not start.');
+            self::fail('Race without athletes should not start.');
         } catch (ValidationException $e) {
-            $this->assertArrayHasKey('race', $e->errors());
+            self::assertArrayHasKey('race', $e->errors());
         }
-        $this->assertNull($race->fresh()->started_at);
+        self::assertNull($race->fresh()->started_at);
 
         $race->entries()->create(['type' => 'solo']);
         try {
             app(RaceClockService::class)->start($race);
-            $this->fail('Race without a finish checkpoint should not start.');
+            self::fail('Race without a finish checkpoint should not start.');
         } catch (ValidationException $e) {
-            $this->assertArrayHasKey('race', $e->errors());
+            self::assertArrayHasKey('race', $e->errors());
         }
-        $this->assertNull($race->fresh()->started_at);
+        self::assertNull($race->fresh()->started_at);
     }
 
-    public function test_race_start_sets_one_authoritative_timestamp(): void
+    public function testRaceStartSetsOneAuthoritativeTimestamp(): void
     {
         Event::fake();
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $race = Race::create(['name' => 'Test Triathlon', 'slug' => 'test-triathlon', 'event_date' => '2026-10-01', 'timezone' => 'Europe/Brussels', 'status' => RaceStatus::Ready, 'created_by' => $admin->id]);
         $this->makeStartable($race);
         $started = app(RaceClockService::class)->start($race);
-        $this->assertSame(RaceStatus::Running, $started->status);
-        $this->assertNotNull($started->started_at);
+        self::assertSame(RaceStatus::Running, $started->status);
+        self::assertNotNull($started->started_at);
         $this->expectException(ValidationException::class);
         app(RaceClockService::class)->start($started);
     }

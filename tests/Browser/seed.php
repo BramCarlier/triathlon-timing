@@ -6,7 +6,7 @@ use Illuminate\Contracts\Console\Kernel;
 require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
-if (! $app->environment('testing') || config('database.default') !== 'sqlite') {
+if (!$app->environment('testing') || 'sqlite' !== config('database.default')) {
     throw new RuntimeException('Browser fixtures require an isolated testing SQLite database.');
 }
 foreach (['admin', 'official', 'athlete'] as $role) {
