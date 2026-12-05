@@ -45,6 +45,7 @@ final class TimingDeletionTest extends TestCase
         extract($this->fixture());
         $race->update(['finished_at' => now()]);
         $finishedAt = $race->fresh()->finished_at;
+        self::assertNotNull($finishedAt);
         $this->post("/races/{$race->id}/timings/{$last->id}/void")->assertSessionHasNoErrors();
         self::assertSame('voided', $last->fresh()->status->value);
         self::assertSame($admin->id, $last->fresh()->voided_by);
@@ -52,7 +53,7 @@ final class TimingDeletionTest extends TestCase
         $row = app(ResultsService::class)->rows($race)[0];
         self::assertNull($row['total_ms']);
         self::assertSame(10000, $row['splits'][0]['elapsed_ms']);
-        self::assertSame($finishedAt, $race->fresh()->finished_at);
+        self::assertSame($finishedAt->format('U.u'), $race->fresh()->finished_at?->format('U.u'));
         $notes = $last->fresh()->notes;
         $this->postJson("/races/{$race->id}/timings/{$last->id}/void")->assertOk();
         self::assertSame($notes, $last->fresh()->notes);

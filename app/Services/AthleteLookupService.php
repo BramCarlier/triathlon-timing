@@ -82,6 +82,7 @@ class AthleteLookupService
                         ->all(),
                 ];
             })
-            ->values();
+            ->values()
+        ;
     }
 }

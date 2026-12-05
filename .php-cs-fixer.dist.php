@@ -6,21 +6,16 @@ use PhpCsFixer\Config;
 use PhpCsFixer\Finder;
 
 return (new Config())
+    // Allow the explicit PHPUnit rule for self::assert* calls.
     ->setRiskyAllowed(true)
     ->setRules([
         '@auto' => true,
-        '@auto:risky' => true,
         '@PhpCsFixer' => true,
-        '@PhpCsFixer:risky' => true,
         '@Symfony' => true,
-        '@Symfony:risky' => true,
-        'php_unit_test_case_static_method_calls' => ['call_type' => 'self']
+        'php_unit_test_case_static_method_calls' => ['call_type' => 'self'],
     ])
-    // 💡 by default, Fixer looks for `*.php` files excluding `./vendor/` - here, you can groom this config
     ->setFinder(
         (new Finder())
-            // 💡 root folder to check
             ->in(__DIR__)
-            
-    )
-;
+            ->exclude(['bootstrap/cache', 'node_modules', 'storage', 'vendor']),
+    );

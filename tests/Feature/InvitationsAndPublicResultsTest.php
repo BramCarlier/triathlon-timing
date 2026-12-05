@@ -158,7 +158,7 @@ final class InvitationsAndPublicResultsTest extends TestCase
         $data = ['name' => $race->name, 'event_date' => '2026-09-23', 'timezone' => 'Europe/Brussels', 'status' => 'draft', 'swim_km' => 1.5, 'bike_km' => 40, 'run_km' => 10];
         $this->put("/races/{$race->id}", $data)->assertSessionHasNoErrors();
         self::assertSame(40, $race->fresh()->settings['bike_km']);
-        self::assertSame(40, $race->checkpoints()->where('code', 'BIKE_FINISH')->first()->distance_km);
+        self::assertSame('40.000', $race->checkpoints()->where('code', 'BIKE_FINISH')->first()->distance_km);
         $race->update(['started_at' => now(), 'status' => 'running']);
         $data['status'] = 'running';
         $data['bike_km'] = 41;

@@ -152,7 +152,7 @@ The interface is designed for timers standing outside: high contrast in light an
 
 ```bash
 php artisan test                # PHP feature tests (SQLite)
-composer lint                   # Pint formatting check + Larastan (level 5, with baseline)
+composer lint                   # PHP CS Fixer formatting check + Larastan (level 5, with baseline)
 yarn quality                    # ESLint, Prettier, frontend unit tests, vue-tsc, production build
 yarn test:browser               # Playwright end-to-end tests (Chromium)
 yarn test:responsive            # layout checks at phone, tablet and desktop sizes
@@ -161,7 +161,7 @@ yarn test:responsive:webkit     # the same in WebKit
 composer format && yarn format  # apply formatting
 ```
 
-Every pull request runs `.github/workflows/quality.yml`: dependency audits, Pint, Larastan, the PHP suite, frontend lint, unit tests, type check and build, the Playwright suite, responsive layout checks in Chromium and WebKit, and the Feature and concurrency suites on MySQL 8.4. All five jobs are required checks for `main`. Deployment script tests live in `tests/Deployment`.
+Every pull request runs `.github/workflows/quality.yml`: dependency audits, PHP CS Fixer, Larastan, the PHP suite, frontend lint, unit tests, type check and build, the Playwright suite, responsive layout checks in Chromium and WebKit, and the Feature and concurrency suites on MySQL 8.4. All five jobs are required checks for `main`. Deployment script tests live in `tests/Deployment`.
 
 ## Deployment
 

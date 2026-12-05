@@ -53,7 +53,7 @@ A full review found that the account-free race-day link, the recommended flow, l
 - **Destructive migration.** The one-time production reset migration of 24 September 2026 is now a no-op, so restoring an older backup cannot trigger it again.
 - **Roles.** The Official role is stored as `official` (it was `organizer`).
 - **Results.** While a race runs, results show provisional places; live standings are cached per race version so polling devices share one computation.
-- **Tooling.** PHP 8.5, PHPUnit 13, Larastan, Pint, ESLint and Prettier in CI; the Feature suite also runs on MySQL.
+- **Tooling.** PHP 8.5, PHPUnit 13, Larastan, PHP CS Fixer, ESLint and Prettier in CI; the Feature suite also runs on MySQL.
 
 Still external: off-server backups (see `deploy/FORGE.md` → Backups, with `deploy/backup-database.sh`) and an uptime monitor.
 

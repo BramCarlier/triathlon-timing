@@ -75,9 +75,10 @@ final class AutomaticDnfTest extends TestCase
         self::assertSame(10000, $row['splits'][0]['elapsed_ms']);
         self::assertNull($row['total_ms']);
         $finishedAt = $race->fresh()->finished_at;
+        self::assertNotNull($finishedAt);
         $this->post("/races/{$race->id}/finish")->assertSessionHasNoErrors();
         self::assertSame(3, EntryChange::count());
-        self::assertSame($finishedAt, $race->fresh()->finished_at);
+        self::assertSame($finishedAt->format('U.u'), $race->fresh()->finished_at?->format('U.u'));
     }
 
     public function testAFinishCapturedOfflineBeforeClosingRestoresOnlyAutomaticDnf(): void
@@ -86,6 +87,7 @@ final class AutomaticDnfTest extends TestCase
         $capturedAt = now()->subSeconds(2);
         app(RaceClockService::class)->finish($race, $admin);
         $finishedAt = $race->fresh()->finished_at;
+        self::assertNotNull($finishedAt);
         $this->travel(10)->seconds();
         $timing = app(TimingService::class)->record($race, $entry, $finish, $admin, [
             'client_uuid' => (string) Str::uuid(), 'source' => 'offline', 'observed_at' => $capturedAt->toISOString(),
@@ -94,7 +96,7 @@ final class AutomaticDnfTest extends TestCase
         self::assertSame('registered', $entry->fresh()->status->value);
         self::assertArrayNotHasKey('automatic_dnf', $entry->fresh()->metadata);
         self::assertSame('FINISHED', app(ResultsService::class)->filtered($race->fresh())[0]['result_status']);
-        self::assertSame($finishedAt, $race->fresh()->finished_at);
+        self::assertSame($finishedAt->format('U.u'), $race->fresh()->finished_at?->format('U.u'));
         self::assertSame(2, EntryChange::count());
     }
 
