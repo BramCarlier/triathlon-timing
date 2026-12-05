@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue';
 import { tr } from '../i18n';
 import { jsonRequest, uuid } from '../lib';
-import { serverNowMs } from '../timing/serverClock';
+import { clockQuality, sampledServerNowMs } from '../timing/serverClock';
 import { parseRaceTimestamp } from '../raceTime';
 import { useOfflineTimingQueue } from './useOfflineTimingQueue';
 import type { QueueOwner } from '../queuePolicy';
@@ -52,7 +52,7 @@ export interface TimingRecorderOptions {
  * The single implementation of "tap an athlete" used by the race-day link,
  * the Organizer workspace and the authenticated timing station.
  *
- * - Every tap is stamped on the server clock (see serverClock.ts).
+ * - Only a server clock sampled in this live document can stamp a tap.
  * - A tap that cannot reach the server is saved on the device with its
  *   original time and uploaded later; the client UUID makes that idempotent.
  * - The latest tap can be undone.
@@ -121,7 +121,15 @@ export function useTimingRecorder(options: TimingRecorderOptions) {
       return;
     }
 
-    const observedMs = serverNowMs();
+    const observedMs = sampledServerNowMs();
+    if (observedMs === null) {
+      vibrate([80, 40, 80]);
+      show(
+        { type: 'error', message: tr('Tap not recorded. Use the backup stopwatch and write down the bib, checkpoint and time.') },
+        15000,
+      );
+      return;
+    }
     const startedMs = parseRaceTimestamp(race.started_at);
     const tap: RecordedTap = {
       client_uuid: uuid(),
@@ -270,6 +278,7 @@ export function useTimingRecorder(options: TimingRecorderOptions) {
   return {
     queue,
     online,
+    clockReady: computed(() => clockQuality.value === 'synced'),
     saving,
     feedback,
     recent,

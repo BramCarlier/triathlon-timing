@@ -79,6 +79,78 @@ class PublicRaceTimingTest extends TestCase
         ]);
     }
 
+    public function test_public_offline_upload_window_and_duplicate_recovery(): void
+    {
+        $at = now()->startOfSecond();
+        $this->travelTo($at);
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $race = Race::create([
+            'name' => 'Rehearsal',
+            'slug' => 'rehearsal',
+            'event_date' => $at->toDateString(),
+            'started_at' => $at->copy()->subHour(),
+            'status' => 'running',
+            'created_by' => $admin->id,
+        ]);
+        $checkpoint = $race->checkpoints()->create([
+            'name' => 'T1',
+            'code' => 'T1',
+            'sequence' => 10,
+            'kind' => 'transition',
+        ]);
+        $entry = $race->entries()->create(['type' => 'solo']);
+        $next = $race->entries()->create(['type' => 'solo']);
+        $endpoint = "/race/{$race->public_timing_token}/timings";
+        $tap = [
+            'entry_id' => $entry->id,
+            'checkpoint_id' => $checkpoint->id,
+            'client_uuid' => (string) Str::uuid(),
+            'observed_at' => $at->copy()->subMinutes(30)->toISOString(),
+            'source' => 'offline',
+        ];
+
+        $this->postJson($endpoint, $tap)->assertOk()
+            ->assertJsonPath('timing.client_uuid', $tap['client_uuid'])
+            ->assertJsonPath('timing.elapsed_ms', 1_800_000);
+        $this->postJson($endpoint, $tap)->assertOk()->assertJsonPath('timing.client_uuid', $tap['client_uuid']);
+        $this->postJson($endpoint, array_replace($tap, ['client_uuid' => (string) Str::uuid()]))->assertConflict();
+        $this->postJson($endpoint, array_replace($tap, [
+            'entry_id' => $next->id,
+            'client_uuid' => (string) Str::uuid(),
+            'observed_at' => $at->copy()->subMinutes(30)->subSecond()->toISOString(),
+        ]))->assertConflict()->assertJsonPath('message', 'This saved tap is too old to upload from the race-day link. Ask the Organizer to add it as a correction.');
+        $this->assertDatabaseCount('timing_records', 1);
+    }
+
+    public function test_publication_review_is_an_organizer_only_unfiltered_view(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin]);
+        $token = (string) Str::uuid();
+        $race = Race::create([
+            'name' => 'Review Race',
+            'slug' => 'review-race',
+            'event_date' => now()->toDateString(),
+            'started_at' => now()->subHour(),
+            'finished_at' => now(),
+            'status' => 'finished',
+            'created_by' => $admin->id,
+            'results_published_at' => now(),
+            'public_results_token' => $token,
+        ]);
+        $entry = $race->entries()->create(['type' => 'solo', 'bib_number' => '023', 'status' => 'dnf', 'metadata' => ['automatic_dnf' => true]]);
+
+        $this->get("/live/{$token}")->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Results/Index')->missing('publicationReview'));
+
+        $this->actingAs($admin)->get("/races/{$race->id}/results?status=FINISHED")->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Results/Index')
+                ->has('results', 0)
+                ->has('publicationReview', 1)
+                ->where('publicationReview.0.entry_id', $entry->id)
+                ->where('publicationReview.0.automatic_dnf', true));
+    }
+
     public function test_minimal_race_creation_keeps_the_standard_distances(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);

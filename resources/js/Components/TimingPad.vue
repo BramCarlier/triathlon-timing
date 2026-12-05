@@ -188,6 +188,7 @@ defineExpose({
           </div>
           <div class="shrink-0 text-right">
             <RaceClock
+              v-show="recorder.clockReady.value"
               :started-at="race.started_at"
               :finished-at="race.finished_at"
               :server-now="serverNow"
@@ -229,6 +230,16 @@ defineExpose({
     </div>
 
     <div class="rounded-b-lg border border-t-0 border-outline bg-canvas/60">
+      <div v-if="!recorder.clockReady.value" role="alert" class="m-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-warning">
+        <strong>{{ $t('Race clock not verified on this page') }}</strong>
+        <p class="mt-1 text-sm">
+          {{
+            $t(
+              'Until the server clock reconnects, use a backup stopwatch and write down the bib, checkpoint and time. Give those notes to the Organizer; do not re-tap missed times.',
+            )
+          }}
+        </p>
+      </div>
       <div v-if="!open" class="p-8 text-center">
         <Icon :name="race.finished_at ? 'flag-checkered' : 'stopwatch'" class="mx-auto size-10 text-muted" />
         <strong class="mt-3 block text-lg">

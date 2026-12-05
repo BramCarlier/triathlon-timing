@@ -1,9 +1,10 @@
 // Service worker: keeps timing pages usable when the connection drops.
 // - Static build assets: network first, cached copy when offline.
 // - Timing pages (race-day link, timing station): network first; the last good
-//   copy opens offline so saved taps can still be recorded and uploaded later.
+//   copy opens offline to recover saved taps. New taps require a server clock
+//   sample taken by the current document, not the clock embedded in the cache.
 // - Inertia JSON requests and all writes always go to the network.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const ASSETS = `triathlon-timing-assets-${VERSION}`;
 const PAGES = `triathlon-timing-pages-${VERSION}`;
 const CORE = ['/manifest.webmanifest', '/icon.svg'];
@@ -13,7 +14,7 @@ const TIMING_PAGE = /^\/(race\/[^/]+|races\/\d+\/station)$/;
 const OFFLINE_HTML = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Offline · Triathlon Timing</title><body style="font-family:system-ui,sans-serif;background:#e9eff0;color:#0b2a3c;padding:2rem;max-width:32rem;margin:auto">
 <h1>You are offline</h1><p>This page was not opened on this device while it was online, so it cannot be shown now.</p>
-<p>Taps already saved on this device are kept. Reconnect and reload to continue.</p><button onclick="location.reload()" style="font:inherit;padding:.75rem 1rem;border-radius:.4rem;border:0;background:#ff5b14;color:#0b2a3c;font-weight:600">Try again</button></body></html>`;
+<p>Taps already saved on this device are kept. Reconnect and reload to continue. If you are timing, use the backup stopwatch and write down the bib, checkpoint and time for the Organizer.</p><button onclick="location.reload()" style="font:inherit;padding:.75rem 1rem;border-radius:.4rem;border:0;background:#ff5b14;color:#0b2a3c;font-weight:600">Try again</button></body></html>`;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(ASSETS).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting()));

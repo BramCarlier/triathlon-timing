@@ -10,6 +10,7 @@ import { useTimingRecorder, type RecordedTap } from '../../Composables/useTiming
 import { useWakeLock } from '../../Composables/useWakeLock';
 import { bibLabel, formatDuration, jsonRequest } from '../../lib';
 import { tr } from '../../i18n';
+import { clockQuality } from '../../timing/serverClock';
 import type { Checkpoint, LiveStanding, StationParticipant } from '../../types';
 
 interface PublicRace {
@@ -111,6 +112,32 @@ useRaceRefresh(() => [
   ...(recorder.saving.value.size === 0 && recorder.pending.value === 0 ? ['participants'] : []),
 ]);
 
+const cachedPage = ref(false);
+const checkDevice = async () => {
+  try {
+    await recorder.queue.refresh();
+    cachedPage.value = 'caches' in window && !!(await caches.match(window.location.pathname));
+  } catch {
+    cachedPage.value = false;
+  }
+};
+
+const exportRecovery = () => {
+  const taps = recorder.queue.items.value.map(({ payload, elapsed_ms }) => ({
+    entry_id: payload.entry_id,
+    checkpoint_id: payload.checkpoint_id,
+    observed_at: payload.observed_at,
+    elapsed_ms,
+  }));
+  const file = new Blob([JSON.stringify({ version: 1, race_id: props.race.id, taps }, null, 2)], { type: 'application/json' });
+  const href = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = `race-${props.race.id}-pending-taps.json`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+};
+
 const view = ref<'timing' | 'standings' | 'latest'>('timing');
 const pad = ref<InstanceType<typeof TimingPad>>();
 const wake = useWakeLock();
@@ -119,6 +146,7 @@ const keepAwake = () => {
 };
 onMounted(() => {
   window.addEventListener('pointerdown', keepAwake, { once: true });
+  void checkDevice();
   if (!checkpointId.value && props.race.timing_enabled && !props.race.finished_at) pad.value?.openChooser();
 });
 onBeforeUnmount(() => window.removeEventListener('pointerdown', keepAwake));
@@ -147,6 +175,17 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', keepAwake));
         </button>
       </nav>
 
+      <section v-if="view === 'timing' && recorder.pending.value" class="panel-pad mb-3">
+        <p class="mb-2 text-sm muted">
+          {{
+            $t('Keep this page open until all taps upload. For older or blocked taps, give the recovery file to the Organizer privately.')
+          }}
+        </p>
+        <button type="button" class="btn-secondary" @click="exportRecovery">
+          {{ $t('Download pending taps for recovery') }}
+        </button>
+      </section>
+
       <section v-if="!race.timing_enabled" class="panel-pad text-center">
         <Icon name="power" class="mx-auto size-10 text-muted" />
         <h2 class="mt-3 text-2xl">{{ $t('This race-day link is switched off') }}</h2>
@@ -155,6 +194,19 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', keepAwake));
 
       <template v-else>
         <div v-show="view === 'timing'">
+          <details v-if="!race.started_at" class="panel-pad mb-3">
+            <summary class="cursor-pointer font-semibold">{{ $t('Check this phone before the start') }}</summary>
+            <ul class="mt-2 space-y-1 text-sm">
+              <li>{{ selectedCheckpoint ? $t(selectedCheckpoint.name) : $t('Choose your checkpoint') }}</li>
+              <li>{{ clockQuality === 'synced' ? $t('Server clock sampled') : $t('Waiting for a server clock sample') }}</li>
+              <li>
+                {{
+                  cachedPage ? $t('An offline page copy is stored') : $t('Offline page not confirmed. Reload while online and check again.')
+                }}
+              </li>
+            </ul>
+            <button type="button" class="btn-secondary mt-2" @click="checkDevice">{{ $t('Check again') }}</button>
+          </details>
           <div
             v-if="recorder.pending.value || !recorder.online.value"
             class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/50 bg-warning/10 p-3 text-warning"
