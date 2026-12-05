@@ -9,11 +9,16 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-class AccessRoleManagementTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class AccessRoleManagementTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_only_admins_can_manage_roles_and_assigned_roles_cannot_be_deleted(): void
+    public function testOnlyAdminsCanManageRolesAndAssignedRolesCannotBeDeleted(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $official = User::factory()->create(['role' => UserRole::Official]);
@@ -24,7 +29,7 @@ class AccessRoleManagementTest extends TestCase
         $official->update(['access_role_id' => $role->id]);
         $this->delete('/admin/roles/'.$role->id)->assertSessionHasErrors('role');
         $this->put('/admin/roles/'.$role->id, ['name' => 'Checkpoint team', 'permissions' => []])->assertSessionHasNoErrors();
-        $this->assertSame([], $role->fresh()->permissions);
+        self::assertSame([], $role->fresh()->permissions);
         $official->update(['access_role_id' => null]);
         $this->delete('/admin/roles/'.$role->id)->assertSessionHasNoErrors();
         $this->assertModelMissing($role);
@@ -32,7 +37,7 @@ class AccessRoleManagementTest extends TestCase
         $this->delete('/admin/roles/'.$default->id)->assertSessionHasErrors('role');
     }
 
-    public function test_permissions_are_enforced_on_requests_and_still_require_race_assignment(): void
+    public function testPermissionsAreEnforcedOnRequestsAndStillRequireRaceAssignment(): void
     {
         $role = AccessRole::create(['name' => 'Station only', 'permissions' => ['timings.record']]);
         $official = User::factory()->create(['role' => UserRole::Official, 'access_role_id' => $role->id]);
@@ -57,21 +62,21 @@ class AccessRoleManagementTest extends TestCase
         $this->actingAs($admin)->get('/races/'.$other->id.'/station')->assertOk();
     }
 
-    public function test_admin_can_assign_custom_roles_and_invalid_permissions_are_rejected(): void
+    public function testAdminCanAssignCustomRolesAndInvalidPermissionsAreRejected(): void
     {
         $admin = User::factory()->create(['role' => UserRole::Admin]);
         $role = AccessRole::create(['name' => 'Read only', 'permissions' => []]);
         $this->actingAs($admin)->post('/users', ['name' => 'New official', 'email' => 'official@example.test', 'password' => 'long-password-for-test', 'delivery' => 'manual', 'role' => 'official', 'access_role_id' => $role->id])->assertSessionHasNoErrors();
         $user = User::where('email', 'official@example.test')->firstOrFail();
-        $this->assertSame($role->id, $user->access_role_id);
-        $this->assertSame([], $user->effectivePermissions());
+        self::assertSame($role->id, $user->access_role_id);
+        self::assertSame([], $user->effectivePermissions());
         $this->put('/users/'.$user->id, ['name' => $user->name, 'email' => $user->email, 'role' => 'official', 'is_active' => true, 'access_role_id' => null])->assertSessionHasNoErrors();
-        $this->assertTrue($user->fresh()->hasPermission('timings.record'));
+        self::assertTrue($user->fresh()->hasPermission('timings.record'));
         $this->post('/admin/roles', ['name' => 'Bad role', 'permissions' => ['users.manage']])->assertSessionHasErrors('permissions.0');
         $this->post('/admin/roles', ['name' => 'Admin', 'permissions' => []])->assertSessionHasErrors('name');
         $this->post('/admin/roles', ['name' => 'Old setup role', 'permissions' => ['races.create']])->assertSessionHasErrors('permissions.0');
         $this->put('/admin/roles/'.AccessRole::where('is_default', true)->value('id'), ['name' => 'Official', 'permissions' => []])->assertSessionHasNoErrors();
-        $this->assertFalse($user->fresh()->hasPermission('timings.record'));
-        $this->assertTrue($admin->hasPermission('races.create'));
+        self::assertFalse($user->fresh()->hasPermission('timings.record'));
+        self::assertTrue($admin->hasPermission('races.create'));
     }
 }

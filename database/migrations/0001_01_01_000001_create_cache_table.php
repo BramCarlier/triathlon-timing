@@ -4,12 +4,11 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
-        Schema::create('cache', fn (Blueprint $table) => [$table->string('key')->primary(), $table->mediumText('value'), $table->integer('expiration')]);
-        Schema::create('cache_locks', fn (Blueprint $table) => [$table->string('key')->primary(), $table->string('owner'), $table->integer('expiration')]);
+        Schema::create('cache', static fn (Blueprint $table) => [$table->string('key')->primary(), $table->mediumText('value'), $table->integer('expiration')]);
+        Schema::create('cache_locks', static fn (Blueprint $table) => [$table->string('key')->primary(), $table->string('owner'), $table->integer('expiration')]);
     }
 
     public function down(): void

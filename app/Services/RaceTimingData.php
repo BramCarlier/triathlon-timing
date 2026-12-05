@@ -23,14 +23,15 @@ class RaceTimingData
         return $race->entries()
             ->with([
                 'members.athlete',
-                'timings' => fn ($query) => $query
+                'timings' => static fn ($query) => $query
                     ->where('status', TimingStatus::Recorded->value)
                     ->select('id', 'entry_id', 'checkpoint_id'),
             ])
             ->orderByBib()
             ->get()
             ->map(fn (Entry $entry) => $this->participant($entry))
-            ->values();
+            ->values()
+        ;
     }
 
     /** @return array<string, mixed> */
@@ -43,7 +44,7 @@ class RaceTimingData
             'type' => $entry->type->value,
             'name' => $entry->displayName(),
             'category' => $entry->category,
-            'members' => $entry->members->map(fn ($member) => [
+            'members' => $entry->members->map(static fn ($member) => [
                 'discipline' => $member->discipline->value,
                 'name' => $member->athlete->full_name,
             ])->values()->all(),
@@ -52,7 +53,8 @@ class RaceTimingData
     }
 
     /**
-     * @param  null|callable(Builder): void  $scope
+     * @param callable(Builder): void|null $scope
+     *
      * @return Collection<int, array<string, mixed>>
      */
     public function recentTimings(Race $race, int $limit = 12, ?callable $scope = null): Collection
@@ -61,7 +63,8 @@ class RaceTimingData
             ->where('status', TimingStatus::Recorded->value)
             ->with(['entry.members.athlete', 'checkpoint:id,name', 'operator:id,name'])
             ->latest('recorded_at')
-            ->limit($limit);
+            ->limit($limit)
+        ;
 
         if ($scope) {
             $scope($query);
@@ -96,9 +99,10 @@ class RaceTimingData
     {
         return $race->timings()
             ->where('status', TimingStatus::Recorded->value)
-            ->whereHas('checkpoint', fn ($query) => $query->where('kind', CheckpointKind::Finish->value))
+            ->whereHas('checkpoint', static fn ($query) => $query->where('kind', CheckpointKind::Finish->value))
             ->distinct('entry_id')
-            ->count('entry_id');
+            ->count('entry_id')
+        ;
     }
 
     /** @return array<string, mixed> */

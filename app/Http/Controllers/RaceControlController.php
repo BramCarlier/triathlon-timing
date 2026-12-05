@@ -20,8 +20,8 @@ class RaceControlController extends Controller
         $race->load('checkpoints')->loadCount('entries');
         $recent = $race->timings()->where('status', TimingStatus::Recorded->value)->with(['entry.members.athlete', 'checkpoint:id,name', 'operator:id,name'])->latest('recorded_at')->limit(20)->get();
         $presence = OperatorPresence::where('race_id', $race->id)->where('last_seen_at', '>=', now()->subMinutes(5))->with(['user:id,name', 'checkpoint:id,name'])->get();
-        $entries = $race->entries()->with(['members.athlete', 'timings' => fn ($q) => $q->where('status', TimingStatus::Recorded->value)])->orderByBib()->get()->map(fn ($entry) => ['id' => $entry->id, 'bib_number' => $entry->bib_number, 'name' => $entry->displayName(), 'timings' => $entry->timings->map(fn ($timing) => ['id' => $timing->id, 'checkpoint_id' => $timing->checkpoint_id, 'elapsed_ms' => $timing->elapsed_ms])->all()])->values();
-        $completed = $race->timings()->where('status', TimingStatus::Recorded->value)->whereHas('checkpoint', fn ($q) => $q->where('kind', 'finish'))->distinct('entry_id')->count('entry_id');
+        $entries = $race->entries()->with(['members.athlete', 'timings' => static fn ($q) => $q->where('status', TimingStatus::Recorded->value)])->orderByBib()->get()->map(static fn ($entry) => ['id' => $entry->id, 'bib_number' => $entry->bib_number, 'name' => $entry->displayName(), 'timings' => $entry->timings->map(static fn ($timing) => ['id' => $timing->id, 'checkpoint_id' => $timing->checkpoint_id, 'elapsed_ms' => $timing->elapsed_ms])->all()])->values();
+        $completed = $race->timings()->where('status', TimingStatus::Recorded->value)->whereHas('checkpoint', static fn ($q) => $q->where('kind', 'finish'))->distinct('entry_id')->count('entry_id');
 
         return Inertia::render('Races/Control', ['race' => $race, 'recentTimings' => $recent, 'presence' => $presence, 'completedCount' => $completed, 'entries' => $entries]);
     }

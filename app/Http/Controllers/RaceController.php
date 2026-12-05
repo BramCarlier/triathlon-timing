@@ -27,8 +27,8 @@ class RaceController extends Controller
     public function index(Request $request): Response
     {
         $query = Race::withCount('entries')->latest('event_date');
-        if (! $request->user()->isAdmin()) {
-            $query->whereHas('staff', fn ($q) => $q->whereKey($request->user()->id));
+        if (!$request->user()->isAdmin()) {
+            $query->whereHas('staff', static fn ($q) => $q->whereKey($request->user()->id));
         }
 
         return Inertia::render('Races/Index', [
@@ -60,7 +60,7 @@ class RaceController extends Controller
     {
         abort_unless($request->user()->isAdmin(), 403);
         $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'event_date' => ['nullable', 'date'], 'timezone' => ['required', 'timezone'], 'swim_km' => ['nullable', 'numeric', 'min:0'], 'bike_km' => ['nullable', 'numeric', 'min:0'], 'run_km' => ['nullable', 'numeric', 'min:0']]);
-        $race = DB::transaction(function () use ($request, $data) {
+        $race = DB::transaction(static function () use ($request, $data) {
             $race = Race::create([
                 'name' => $data['name'],
                 'slug' => Str::slug($data['name']).'-'.Str::lower(Str::random(6)),
@@ -89,18 +89,19 @@ class RaceController extends Controller
     public function show(Request $request, Race $race, AthleteLookupService $athletes, RaceReadinessService $readiness, RaceTimingData $data): Response|RedirectResponse
     {
         Gate::authorize('manage-race', $race);
-        if (! $request->user()->isAdmin()) {
+        if (!$request->user()->isAdmin()) {
             return redirect()->route('races.station', $race);
         }
-        $race->load(['checkpoints' => fn ($query) => $query->orderBy('sequence')])->loadCount('entries');
+        $race->load(['checkpoints' => static fn ($query) => $query->orderBy('sequence')])->loadCount('entries');
         $officials = $request->user()->isAdmin()
             ? User::whereIn('role', ['admin', 'official'])->where('is_active', true)->orderBy('name')->get(['id', 'name', 'email', 'role'])
             : collect();
         $assignments = $race->checkpointAssignments()
-            ->when(! $request->user()->isAdmin(), fn ($query) => $query->where('user_id', $request->user()->id))
+            ->when(!$request->user()->isAdmin(), static fn ($query) => $query->where('user_id', $request->user()->id))
             ->with(['user:id,name,email', 'checkpoint:id,name'])
             ->orderBy('checkpoint_id')
-            ->get();
+            ->get()
+        ;
         $allowedTimingCheckpointIds = $request->user()->isAdmin()
             ? $race->checkpoints->where('is_active', true)->where('kind', '!=', CheckpointKind::Start)->pluck('id')->values()
             : $assignments->where('user_id', $request->user()->id)->pluck('checkpoint_id')->values();
@@ -116,11 +117,11 @@ class RaceController extends Controller
             'mailConfigured' => app(AccountInvitationService::class)->configured(),
             'athleteOptions' => $athletes->options($race),
             'readiness' => $readiness->for($race),
-            'participants' => fn () => $data->participants($race),
-            'standings' => fn () => app(ResultsService::class)->live($race),
-            'recentTimings' => fn () => $data->recentTimings($race),
-            'completedCount' => fn () => $data->finishedCount($race),
-            'serverNow' => fn () => now('UTC')->toISOString(),
+            'participants' => static fn () => $data->participants($race),
+            'standings' => static fn () => app(ResultsService::class)->live($race),
+            'recentTimings' => static fn () => $data->recentTimings($race),
+            'completedCount' => static fn () => $data->finishedCount($race),
+            'serverNow' => static fn () => now('UTC')->toISOString(),
         ]);
     }
 
@@ -129,24 +130,22 @@ class RaceController extends Controller
         Gate::authorize('manage-race', $race);
         abort_unless($request->user()->isAdmin(), 403);
         if ($race->started_at) {
-            throw ValidationException::withMessages([
-                'race' => __('Race setup is locked after the race starts.'),
-            ]);
+            throw ValidationException::withMessages(['race' => __('Race setup is locked after the race starts.')]);
         }
 
         $allowedStatuses = [RaceStatus::Draft->value, RaceStatus::Ready->value];
         $data = $request->validate(['name' => ['required', 'string', 'max:255'], 'event_date' => ['required', 'date'], 'timezone' => ['required', 'timezone'], 'status' => ['required', Rule::in($allowedStatuses)], 'swim_km' => ['sometimes', 'numeric', 'min:0.001'], 'bike_km' => ['sometimes', 'numeric', 'min:0.001'], 'run_km' => ['sometimes', 'numeric', 'min:0.001']]);
         $settings = $race->settings ?? [];
         foreach (['swim_km' => 'SWIM_FINISH', 'bike_km' => 'BIKE_FINISH', 'run_km' => 'RUN_FINISH'] as $key => $code) {
-            if (! array_key_exists($key, $data)) {
+            if (!\array_key_exists($key, $data)) {
                 continue;
             }
             $settings[$key] = $data[$key];
         }
-        DB::transaction(function () use ($race, $data, $settings) {
+        DB::transaction(static function () use ($race, $data, $settings) {
             $race->update([...collect($data)->except(['swim_km', 'bike_km', 'run_km'])->all(), 'settings' => $settings]);
             foreach (['swim_km' => 'SWIM_FINISH', 'bike_km' => 'BIKE_FINISH', 'run_km' => 'RUN_FINISH'] as $key => $code) {
-                if (array_key_exists($key, $data)) {
+                if (\array_key_exists($key, $data)) {
                     $race->checkpoints()->where('code', $code)->update(['distance_km' => $data[$key]]);
                 }
             }

@@ -25,46 +25,43 @@ class RaceOfficialController extends Controller
         $email = strtolower(trim((string) $request->input('email')));
         $request->merge(['email' => $email]);
 
-        $existingByEmail = $email !== '' ? User::where('email', $email)->first() : null;
+        $existingByEmail = '' !== $email ? User::where('email', $email)->first() : null;
         $reusableExisting = $existingByEmail
-            && in_array($existingByEmail->role, [UserRole::Admin, UserRole::Official], true)
+            && \in_array($existingByEmail->role, [UserRole::Admin, UserRole::Official], true)
             && $existingByEmail->is_active;
-        $creating = ! $request->filled('user_id') && ! $reusableExisting;
+        $creating = !$request->filled('user_id') && !$reusableExisting;
 
         $data = $request->validate([
-            'checkpoint_id' => ['required', Rule::exists('checkpoints', 'id')->where(fn ($query) => $query->where('race_id', $race->id)->where('kind', '!=', 'start')->where('is_active', true))],
+            'checkpoint_id' => ['required', Rule::exists('checkpoints', 'id')->where(static fn ($query) => $query->where('race_id', $race->id)->where('kind', '!=', 'start')->where('is_active', true))],
             'user_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('users', 'id')->where(fn ($query) => $query
+                Rule::exists('users', 'id')->where(static fn ($query) => $query
                     ->whereIn('role', [UserRole::Admin->value, UserRole::Official->value])
                     ->where('is_active', true)),
             ],
-            'name' => ['nullable', Rule::requiredIf(! $request->filled('user_id')), 'string', 'max:255'],
-            'email' => ['nullable', Rule::requiredIf(! $request->filled('user_id')), 'email', 'max:255'],
+            'name' => ['nullable', Rule::requiredIf(!$request->filled('user_id')), 'string', 'max:255'],
+            'email' => ['nullable', Rule::requiredIf(!$request->filled('user_id')), 'email', 'max:255'],
             'delivery' => ['nullable', Rule::requiredIf($creating), Rule::in(['email', 'manual'])],
-            'password' => ['nullable', Rule::requiredIf($creating && $request->input('delivery') === 'manual'), 'string', 'min:12'],
+            'password' => ['nullable', Rule::requiredIf($creating && 'manual' === $request->input('delivery')), 'string', 'min:12'],
         ]);
 
-        if ($existingByEmail && ! $reusableExisting && ! $request->filled('user_id')) {
-            throw ValidationException::withMessages([
-                'email' => __('That email already belongs to an account that cannot be assigned as an Official.'),
-            ]);
+        if ($existingByEmail && !$reusableExisting && !$request->filled('user_id')) {
+            throw ValidationException::withMessages(['email' => __('That email already belongs to an account that cannot be assigned as an Official.')]);
         }
 
         $emailInvite = $creating && ($data['delivery'] ?? 'email') === 'email';
-        if ($emailInvite && ! $invitations->configured()) {
-            throw ValidationException::withMessages([
-                'delivery' => __('Email sending is not configured. Choose a temporary password instead.'),
-            ]);
+        if ($emailInvite && !$invitations->configured()) {
+            throw ValidationException::withMessages(['delivery' => __('Email sending is not configured. Choose a temporary password instead.')]);
         }
 
         $created = false;
-        $official = DB::transaction(function () use ($data, $race, $emailInvite, $existingByEmail, $reusableExisting, &$created) {
-            if (! empty($data['user_id'])) {
+        $official = DB::transaction(static function () use ($data, $race, $emailInvite, $existingByEmail, $reusableExisting, &$created) {
+            if (!empty($data['user_id'])) {
                 $official = User::whereIn('role', [UserRole::Admin->value, UserRole::Official->value])
                     ->where('is_active', true)
-                    ->findOrFail($data['user_id']);
+                    ->findOrFail($data['user_id'])
+                ;
             } elseif ($reusableExisting && $existingByEmail) {
                 $official = $existingByEmail;
             } else {
@@ -87,7 +84,7 @@ class RaceOfficialController extends Controller
             return $official;
         });
 
-        if ($emailInvite && ! $invitations->send($official)) {
+        if ($emailInvite && !$invitations->send($official)) {
             return back()->with('error', __('Official created and assigned, but the invitation email could not be sent. You can resend it from People.'));
         }
 
@@ -100,13 +97,14 @@ class RaceOfficialController extends Controller
     {
         abort_unless($request->user()->isAdmin(), 403);
         $this->ensureSetupUnlocked($race);
-        abort_unless(in_array($official->role, [UserRole::Admin, UserRole::Official], true), 404);
+        abort_unless(\in_array($official->role, [UserRole::Admin, UserRole::Official], true), 404);
 
         CheckpointAssignment::where('race_id', $race->id)
             ->where('user_id', $official->id)
-            ->delete();
+            ->delete()
+        ;
 
-        if (! $official->isAdmin()) {
+        if (!$official->isAdmin()) {
             $official->races()->detach($race->id);
         }
 
@@ -116,9 +114,7 @@ class RaceOfficialController extends Controller
     private function ensureSetupUnlocked(Race $race): void
     {
         if ($race->started_at) {
-            throw ValidationException::withMessages([
-                'race' => 'Official assignments are locked after the race starts.',
-            ]);
+            throw ValidationException::withMessages(['race' => 'Official assignments are locked after the race starts.']);
         }
     }
 }

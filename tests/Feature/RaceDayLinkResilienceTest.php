@@ -21,7 +21,12 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-class RaceDayLinkResilienceTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class RaceDayLinkResilienceTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -64,7 +69,7 @@ class RaceDayLinkResilienceTest extends TestCase
         ]);
     }
 
-    public function test_a_tap_saved_on_the_device_keeps_its_observed_time_when_uploaded_later(): void
+    public function testATapSavedOnTheDeviceKeepsItsObservedTimeWhenUploadedLater(): void
     {
         $entry = $this->entry('Queued');
         $observed = now('UTC')->subMinutes(4);
@@ -72,31 +77,32 @@ class RaceDayLinkResilienceTest extends TestCase
         $this->tap($entry, $this->swim, ['source' => 'offline', 'observed_at' => $observed->toISOString()])->assertOk();
 
         $timing = TimingRecord::firstOrFail();
-        $this->assertSame('offline', $timing->source->value);
-        $this->assertNull($timing->operator_id);
+        self::assertSame('offline', $timing->source->value);
+        self::assertNull($timing->operator_id);
         $expected = $observed->getTimestampMs() - $this->race->started_at->getTimestampMs();
-        $this->assertEqualsWithDelta($expected, $timing->elapsed_ms, 1);
+        self::assertEqualsWithDelta($expected, $timing->elapsed_ms, 1);
     }
 
-    public function test_online_taps_still_ignore_device_clocks_that_are_far_off(): void
+    public function testOnlineTapsStillIgnoreDeviceClocksThatAreFarOff(): void
     {
         $entry = $this->entry('Skewed');
         $this->tap($entry, $this->swim, ['observed_at' => now('UTC')->subMinutes(4)->toISOString()])->assertOk();
 
         $timing = TimingRecord::firstOrFail();
-        $this->assertGreaterThan(59 * 60 * 1000, $timing->elapsed_ms, 'A 4-minute-old online timestamp is replaced by the server time.');
+        self::assertGreaterThan(59 * 60 * 1000, $timing->elapsed_ms, 'A 4-minute-old online timestamp is replaced by the server time.');
     }
 
-    public function test_saved_taps_older_than_the_upload_window_are_refused(): void
+    public function testSavedTapsOlderThanTheUploadWindowAreRefused(): void
     {
         $entry = $this->entry('Stale');
         $this->tap($entry, $this->swim, ['source' => 'offline', 'observed_at' => now('UTC')->subMinutes(31)->toISOString()])
             ->assertStatus(409)
-            ->assertJsonPath('conflict', true);
-        $this->assertSame(0, TimingRecord::count());
+            ->assertJsonPath('conflict', true)
+        ;
+        self::assertSame(0, TimingRecord::count());
     }
 
-    public function test_the_tapping_device_can_undo_within_the_window_and_only_with_its_identifier(): void
+    public function testTheTappingDeviceCanUndoWithinTheWindowAndOnlyWithItsIdentifier(): void
     {
         $entry = $this->entry('Undo');
         $uuid = (string) Str::uuid();
@@ -105,13 +111,13 @@ class RaceDayLinkResilienceTest extends TestCase
 
         $this->postJson("/race/{$token}/timings/".Str::uuid().'/undo')->assertNotFound();
         $this->postJson("/race/{$token}/timings/{$uuid}/undo")->assertOk();
-        $this->assertSame(TimingStatus::Voided, TimingRecord::firstOrFail()->status);
+        self::assertSame(TimingStatus::Voided, TimingRecord::firstOrFail()->status);
 
         // A new tap is possible after the undo.
         $this->tap($entry, $this->swim)->assertOk();
     }
 
-    public function test_undo_is_refused_after_the_window(): void
+    public function testUndoIsRefusedAfterTheWindow(): void
     {
         $entry = $this->entry('Late');
         $uuid = (string) Str::uuid();
@@ -119,10 +125,10 @@ class RaceDayLinkResilienceTest extends TestCase
         $this->travel(61)->seconds();
 
         $this->postJson("/race/{$this->race->public_timing_token}/timings/{$uuid}/undo")->assertStatus(409);
-        $this->assertSame(TimingStatus::Recorded, TimingRecord::firstOrFail()->status);
+        self::assertSame(TimingStatus::Recorded, TimingRecord::firstOrFail()->status);
     }
 
-    public function test_undo_cannot_touch_station_timings(): void
+    public function testUndoCannotTouchStationTimings(): void
     {
         $entry = $this->entry('Station');
         $uuid = (string) Str::uuid();
@@ -131,25 +137,25 @@ class RaceDayLinkResilienceTest extends TestCase
         $this->postJson("/race/{$this->race->public_timing_token}/timings/{$uuid}/undo")->assertNotFound();
     }
 
-    public function test_public_recent_timings_do_not_reveal_client_identifiers(): void
+    public function testPublicRecentTimingsDoNotRevealClientIdentifiers(): void
     {
         $entry = $this->entry('Private');
         $this->tap($entry, $this->swim)->assertOk();
 
-        $this->get("/race/{$this->race->public_timing_token}")->assertInertia(fn (Assert $page) => $page
+        $this->get("/race/{$this->race->public_timing_token}")->assertInertia(static fn (Assert $page) => $page
             ->has('recentTimings', 1)
             ->missing('recentTimings.0.client_uuid')
             ->missing('recentTimings.0.operator'));
     }
 
-    public function test_organizer_can_switch_off_and_rotate_the_link(): void
+    public function testOrganizerCanSwitchOffAndRotateTheLink(): void
     {
         $entry = $this->entry('Rotate');
         $old = $this->race->public_timing_token;
 
         $this->actingAs($this->admin)->put("/races/{$this->race->id}/race-day-link", ['enabled' => false])->assertSessionHasNoErrors();
         $this->tap($entry, $this->swim, [], $old)->assertForbidden();
-        $this->get("/race/{$old}")->assertOk()->assertInertia(fn (Assert $page) => $page
+        $this->get("/race/{$old}")->assertOk()->assertInertia(static fn (Assert $page) => $page
             ->where('race.timing_enabled', false)
             ->has('participants', 0));
 
@@ -157,13 +163,13 @@ class RaceDayLinkResilienceTest extends TestCase
         $this->post("/races/{$this->race->id}/race-day-link/rotate")->assertSessionHasNoErrors();
         $new = $this->race->fresh()->public_timing_token;
 
-        $this->assertNotSame($old, $new);
-        $this->assertNotNull($this->race->fresh()->public_timing_rotated_at);
+        self::assertNotSame($old, $new);
+        self::assertNotNull($this->race->fresh()->public_timing_rotated_at);
         $this->get("/race/{$old}")->assertNotFound();
         $this->tap($entry, $this->swim, [], $new)->assertOk();
     }
 
-    public function test_officials_cannot_control_the_link(): void
+    public function testOfficialsCannotControlTheLink(): void
     {
         $official = User::factory()->create(['role' => UserRole::Official]);
         $this->race->staff()->attach($official);
@@ -172,15 +178,15 @@ class RaceDayLinkResilienceTest extends TestCase
         $this->actingAs($official)->put("/races/{$this->race->id}/race-day-link", ['enabled' => false])->assertForbidden();
     }
 
-    public function test_server_time_endpoint_reports_milliseconds(): void
+    public function testServerTimeEndpointReportsMilliseconds(): void
     {
         $before = (int) floor(microtime(true) * 1000);
         $now = $this->getJson('/time')->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json('now_ms');
-        $this->assertGreaterThanOrEqual($before, $now);
-        $this->assertLessThan($before + 5000, $now);
+        self::assertGreaterThanOrEqual($before, $now);
+        self::assertLessThan($before + 5000, $now);
     }
 
-    public function test_retrying_a_tap_does_not_broadcast_it_again(): void
+    public function testRetryingATapDoesNotBroadcastItAgain(): void
     {
         $entry = $this->entry('Retry');
         Event::fake([TimingRecorded::class]);
@@ -192,7 +198,7 @@ class RaceDayLinkResilienceTest extends TestCase
         Event::assertDispatchedTimes(TimingRecorded::class, 1);
     }
 
-    public function test_the_database_refuses_a_second_active_timing_for_the_same_checkpoint(): void
+    public function testTheDatabaseRefusesASecondActiveTimingForTheSameCheckpoint(): void
     {
         $entry = $this->entry('Guard');
         $row = ['race_id' => $this->race->id, 'entry_id' => $entry->id, 'checkpoint_id' => $this->swim->id, 'recorded_at' => now(), 'elapsed_ms' => 1, 'source' => 'online'];
@@ -204,7 +210,7 @@ class RaceDayLinkResilienceTest extends TestCase
         TimingRecord::create([...$row, 'client_uuid' => (string) Str::uuid(), 'status' => 'recorded']);
     }
 
-    public function test_results_show_provisional_places_while_the_race_runs(): void
+    public function testResultsShowProvisionalPlacesWhileTheRaceRuns(): void
     {
         $leader = $this->entry('Leader', '1');
         $chaser = $this->entry('Chaser', '2');
@@ -214,32 +220,32 @@ class RaceDayLinkResilienceTest extends TestCase
 
         $rows = collect(app(ResultsService::class)->filtered($this->race->fresh()));
 
-        $this->assertSame([$leader->id, $chaser->id, $resting->id], $rows->pluck('id')->all());
-        $this->assertSame([1, 2, null], $rows->pluck('provisional_place')->all());
-        $this->assertSame([null, null, null], $rows->pluck('place')->all());
+        self::assertSame([$leader->id, $chaser->id, $resting->id], $rows->pluck('id')->all());
+        self::assertSame([1, 2, null], $rows->pluck('provisional_place')->all());
+        self::assertSame([null, null, null], $rows->pluck('place')->all());
 
         app(TimingService::class)->correct($this->race, $chaser, $this->finish, $this->admin, 3_000_000);
         $rows = collect(app(ResultsService::class)->filtered($this->race->fresh()));
-        $this->assertSame($chaser->id, $rows[0]['id']);
-        $this->assertSame(1, $rows[0]['place']);
-        $this->assertSame(2, $rows[1]['provisional_place']);
+        self::assertSame($chaser->id, $rows[0]['id']);
+        self::assertSame(1, $rows[0]['place']);
+        self::assertSame(2, $rows[1]['provisional_place']);
     }
 
-    public function test_entries_sort_by_natural_bib_order_with_bibless_entries_first(): void
+    public function testEntriesSortByNaturalBibOrderWithBiblessEntriesFirst(): void
     {
         foreach (['10', '2', null, '1', '100'] as $bib) {
             $this->entry('Bib'.($bib ?? 'none'), $bib);
         }
 
-        $this->assertSame([null, '1', '2', '10', '100'], $this->race->entries()->orderByBib()->pluck('bib_number')->all());
+        self::assertSame([null, '1', '2', '10', '100'], $this->race->entries()->orderByBib()->pluck('bib_number')->all());
     }
 
-    public function test_entry_status_is_an_enum(): void
+    public function testEntryStatusIsAnEnum(): void
     {
         $entry = $this->entry('Enum');
         $entry->update(['status' => 'dsq']);
 
-        $this->assertSame(EntryStatus::Dsq, $entry->fresh()->status);
-        $this->assertSame('DSQ', $entry->fresh()->status->resultLabel());
+        self::assertSame(EntryStatus::Dsq, $entry->fresh()->status);
+        self::assertSame('DSQ', $entry->fresh()->status->resultLabel());
     }
 }

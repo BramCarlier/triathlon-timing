@@ -16,13 +16,13 @@ class CheckMail extends Command
 
     public function handle(AccountInvitationService $invitations): int
     {
-        if (config('mail.default') !== 'gmail' || ! $invitations->configured()) {
+        if ('gmail' !== config('mail.default') || !$invitations->configured()) {
             $this->error('Select MAIL_MAILER=gmail and configure its OAuth credentials and matching sender first.');
 
             return self::FAILURE;
         }
         $transport = Mail::mailer('gmail')->getSymfonyTransport();
-        if (! $transport instanceof GmailApiTransport) {
+        if (!$transport instanceof GmailApiTransport) {
             $this->error('The Gmail API transport is not registered.');
 
             return self::FAILURE;

@@ -11,30 +11,30 @@ class AccountInvitationService
 {
     public function configured(): bool
     {
-        if (config('mail.default') === 'smtp') {
+        if ('smtp' === config('mail.default')) {
             return (bool) config('mail.mailers.smtp.host');
         }
-        if (config('mail.default') !== 'gmail') {
+        if ('gmail' !== config('mail.default')) {
             return false;
         }
         foreach (['client_id', 'client_secret', 'refresh_token', 'sender'] as $key) {
-            if (! config('services.gmail.'.$key)) {
+            if (!config('services.gmail.'.$key)) {
                 return false;
             }
         }
 
-        return strcasecmp((string) config('mail.from.address'), (string) config('services.gmail.sender')) === 0;
+        return 0 === strcasecmp((string) config('mail.from.address'), (string) config('services.gmail.sender'));
     }
 
     public function send(User $user): bool
     {
-        if (! $this->configured() || ! $user->is_active || ! $user->force_password_change) {
+        if (!$this->configured() || !$user->is_active || !$user->force_password_change) {
             return false;
         }
         try {
             // createToken() exists on Laravel's broker, not on the PasswordBroker contract.
             $broker = Password::broker();
-            if (! $broker instanceof PasswordBrokerImplementation) {
+            if (!$broker instanceof PasswordBrokerImplementation) {
                 throw new \LogicException('The password broker cannot create invitation tokens.');
             }
             $token = $broker->createToken($user);

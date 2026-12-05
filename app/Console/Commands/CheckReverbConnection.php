@@ -14,7 +14,7 @@ class CheckReverbConnection extends Command
     public function handle(): int
     {
         $result = $this->checkConnection();
-        Cache::put('health.reverb', ['ok' => $result === self::SUCCESS, 'checked_at' => now()->toISOString()], 900);
+        Cache::put('health.reverb', ['ok' => self::SUCCESS === $result, 'checked_at' => now()->toISOString()], 900);
 
         return $result;
     }
@@ -22,13 +22,13 @@ class CheckReverbConnection extends Command
     private function checkConnection(): int
     {
         $key = (string) config('reverb.apps.apps.0.key');
-        $host = parse_url(config('app.url'), PHP_URL_HOST);
+        $host = parse_url(config('app.url'), \PHP_URL_HOST);
         $assets = glob(public_path('build/assets/app-*.js'));
         $matches = $assets && str_contains(file_get_contents($assets[0]), $key);
         $this->line('Frontend contains current Reverb key: '.($matches ? 'yes' : 'no'));
         foreach (['local' => ['tcp://127.0.0.1:'.config('reverb.servers.reverb.port'), '127.0.0.1'], 'public' => ['tls://'.$host.':443', $host]] as $name => [$address, $hostname]) {
             $socket = @stream_socket_client($address, $errno, $error, 5);
-            if (! $socket) {
+            if (!$socket) {
                 $this->error($name.': connection failed');
 
                 return self::FAILURE;
@@ -36,9 +36,9 @@ class CheckReverbConnection extends Command
             stream_set_timeout($socket, 3);
             fwrite($socket, 'GET /app/'.rawurlencode($key)."?protocol=7&client=js&version=8.4.0 HTTP/1.1\r\nHost: ".$hostname."\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nOrigin: https://".$host."\r\n\r\n");
             $response = '';
-            while (! feof($socket)) {
+            while (!feof($socket)) {
                 $chunk = fread($socket, 8192);
-                if ($chunk === false || $chunk === '') {
+                if (false === $chunk || '' === $chunk) {
                     break;
                 }
                 $response .= $chunk;
@@ -49,7 +49,7 @@ class CheckReverbConnection extends Command
             fclose($socket);
             $connected = str_contains($response, 'pusher:connection_established');
             $this->line($name.': '.($connected ? 'WebSocket established' : 'WebSocket handshake failed'));
-            if (! $connected) {
+            if (!$connected) {
                 return self::FAILURE;
             }
         }

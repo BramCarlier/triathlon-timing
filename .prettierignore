@@ -1,9 +1,36 @@
-public/
+# Dependencies, generated output and binary/vendor data
 vendor/
+node_modules/
+.yarn/
 storage/
 bootstrap/cache/
-lang/
-*.md
-*.yml
+public/build/
+public/build-offline/
+public/hot
+public/storage/
+public/vendor/
+public/images/
+public/css/filament/
+public/fonts/filament/
+public/js/filament/
+resources/generated-images/
+coverage/
+playwright-report/
+test-results/
+.ruff_cache/
+.venv/
+/phpunit.part-*.xml
+# Written by tools: keep their own output byte-for-byte.
 composer.lock
 yarn.lock
+# Yarn rewrites this when settings or plugins change (yarn config set, yarn plugin import).
+.yarnrc.yml
+# scripts/maps/build-atlas.mjs output and its vendored input.
+resources/maps/atlas.json
+resources/maps/land.json
+# php artisan game:balance-report --json
+docs/balance-baseline-v2.json
+# PHP test timings recorded from a JUnit log for scripts/ci/test_shard.py.
+scripts/ci/test_weights.json
+# Local-only development configuration
+.yarnrc-local.yml

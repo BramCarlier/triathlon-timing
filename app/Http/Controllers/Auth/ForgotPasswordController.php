@@ -20,7 +20,7 @@ class ForgotPasswordController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $request->validate(['email' => ['required', 'email']]);
-        if (! app(AccountInvitationService::class)->configured()) {
+        if (!app(AccountInvitationService::class)->configured()) {
             return back()->withErrors(['email' => __('Email sending is not connected yet. Contact your organizer (admin) for a temporary password.')]);
         }
         try {

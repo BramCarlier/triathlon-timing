@@ -18,6 +18,6 @@ class CheckTimingHealth extends Command
             $this->line(($check['ok'] ? 'OK' : 'ATTENTION').' '.$check['name'].': '.$check['detail']);
         }
 
-        return collect($checks)->every(fn ($c) => $c['ok']) ? self::SUCCESS : self::FAILURE;
+        return collect($checks)->every(static fn ($c) => $c['ok']) ? self::SUCCESS : self::FAILURE;
     }
 }

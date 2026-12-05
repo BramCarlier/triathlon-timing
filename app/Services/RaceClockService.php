@@ -16,7 +16,9 @@ use Illuminate\Validation\ValidationException;
 
 class RaceClockService
 {
-    public function __construct(private readonly RaceReadinessService $readiness) {}
+    public function __construct(private readonly RaceReadinessService $readiness)
+    {
+    }
 
     public function start(Race $race): Race
     {
@@ -26,12 +28,13 @@ class RaceClockService
                 throw ValidationException::withMessages(['race' => __('This race has already been started.')]);
             }
             $readiness = $this->readiness->for($locked);
-            if (! $readiness['ready_to_start']) {
+            if (!$readiness['ready_to_start']) {
                 $missing = collect($readiness['checks'])
                     ->where('required', true)
                     ->where('ready', false)
                     ->pluck('detail')
-                    ->implode(' ');
+                    ->implode(' ')
+                ;
                 throw ValidationException::withMessages(['race' => $missing ?: __('Finish the required race setup before starting.')]);
             }
             $locked->forceFill(['started_at' => now('UTC'), 'status' => RaceStatus::Running])->save();
@@ -45,9 +48,9 @@ class RaceClockService
 
     public function finish(Race $race, ?User $operator = null): Race
     {
-        $race = DB::transaction(function () use ($race, $operator) {
+        $race = DB::transaction(static function () use ($race, $operator) {
             $locked = Race::query()->lockForUpdate()->findOrFail($race->id);
-            if (! $locked->started_at) {
+            if (!$locked->started_at) {
                 throw ValidationException::withMessages(['race' => __('The race has not started.')]);
             }
             if ($locked->finished_at) {
@@ -57,8 +60,9 @@ class RaceClockService
             $entries = $locked->entries()->where('status', 'registered')->orderBy('id')->lockForUpdate()->get();
             $finishedIds = $locked->timings()
                 ->where('status', TimingStatus::Recorded->value)
-                ->whereHas('checkpoint', fn ($query) => $query->where('kind', CheckpointKind::Finish->value))
-                ->pluck('entry_id')->flip();
+                ->whereHas('checkpoint', static fn ($query) => $query->where('kind', CheckpointKind::Finish->value))
+                ->pluck('entry_id')->flip()
+            ;
             foreach ($entries as $entry) {
                 if ($finishedIds->has($entry->id)) {
                     continue;

@@ -34,8 +34,8 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'flash' => [
-                'success' => fn () => $request->session()->get('success'),
-                'error' => fn () => $request->session()->get('error'),
+                'success' => static fn () => $request->session()->get('success'),
+                'error' => static fn () => $request->session()->get('error'),
             ],
         ];
     }
@@ -50,12 +50,12 @@ class HandleInertiaRequests extends Middleware
      */
     private function keepUndeliveredFlash(Request $request): void
     {
-        if (! $request->hasSession() || ! $request->header('X-Inertia-Partial-Data')) {
+        if (!$request->hasSession() || !$request->header('X-Inertia-Partial-Data')) {
             return;
         }
 
         $requested = explode(',', (string) $request->header('X-Inertia-Partial-Data'));
-        if (! in_array('flash', $requested, true)) {
+        if (!\in_array('flash', $requested, true)) {
             $request->session()->reflash();
         }
     }

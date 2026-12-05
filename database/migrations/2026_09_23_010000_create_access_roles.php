@@ -6,11 +6,10 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
-        Schema::create('access_roles', function (Blueprint $table) {
+        Schema::create('access_roles', static function (Blueprint $table) {
             $table->id();
             $table->string('name', 100)->unique();
             $table->string('description', 500)->nullable();
@@ -19,12 +18,12 @@ return new class extends Migration
             $table->timestamps();
         });
         DB::table('access_roles')->insert(['name' => 'Official', 'description' => 'Default access for race officials.', 'is_default' => true, 'permissions' => json_encode(Permissions::all()), 'created_at' => now(), 'updated_at' => now()]);
-        Schema::table('users', fn (Blueprint $table) => $table->foreignId('access_role_id')->nullable()->constrained('access_roles')->restrictOnDelete());
+        Schema::table('users', static fn (Blueprint $table) => $table->foreignId('access_role_id')->nullable()->constrained('access_roles')->restrictOnDelete());
     }
 
     public function down(): void
     {
-        Schema::table('users', fn (Blueprint $table) => $table->dropConstrainedForeignId('access_role_id'));
+        Schema::table('users', static fn (Blueprint $table) => $table->dropConstrainedForeignId('access_role_id'));
         Schema::dropIfExists('access_roles');
     }
 };

@@ -16,7 +16,7 @@ class AccessRoleController extends Controller
     public function index()
     {
         return Inertia::render('Admin/Roles', [
-            'roles' => AccessRole::withCount('users')->orderByDesc('is_default')->orderBy('name')->get()->map(function ($role) {
+            'roles' => AccessRole::withCount('users')->orderByDesc('is_default')->orderBy('name')->get()->map(static function ($role) {
                 if ($role->is_default) {
                     $role->users_count += User::where('role', 'official')->whereNull('access_role_id')->count();
                 }
@@ -29,7 +29,7 @@ class AccessRoleController extends Controller
     private function data(Request $request, ?AccessRole $role = null): array
     {
         $request->merge(['name' => trim((string) $request->input('name'))]);
-        if (in_array(mb_strtolower($request->input('name')), ['organizer (admin)', 'administrator', 'admin', 'athlete'], true)) {
+        if (\in_array(mb_strtolower($request->input('name')), ['organizer (admin)', 'administrator', 'admin', 'athlete'], true)) {
             throw ValidationException::withMessages(['name' => __('This name is reserved for a built-in role.')]);
         }
         $data = $request->validate([
@@ -60,7 +60,7 @@ class AccessRoleController extends Controller
 
     public function destroy(AccessRole $accessRole)
     {
-        DB::transaction(function () use ($accessRole) {
+        DB::transaction(static function () use ($accessRole) {
             $role = AccessRole::lockForUpdate()->findOrFail($accessRole->id);
             if ($role->is_default || $role->users()->exists()) {
                 throw ValidationException::withMessages(['role' => __('Reassign all users before deleting a custom role. The default Official role cannot be deleted.')]);

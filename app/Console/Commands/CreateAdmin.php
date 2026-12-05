@@ -18,7 +18,7 @@ class CreateAdmin extends Command
         $email = strtolower((string) ($this->argument('email') ?: $this->ask('Email')));
         $name = (string) ($this->option('name') ?: $this->ask('Name'));
         $password = (string) $this->secret('Password (minimum 12 characters)');
-        if (strlen($password) < 12) {
+        if (\strlen($password) < 12) {
             $this->error('Password must contain at least 12 characters.');
 
             return self::FAILURE;

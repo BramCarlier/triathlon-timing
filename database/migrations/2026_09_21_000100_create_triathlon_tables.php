@@ -4,11 +4,10 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
-        Schema::create('races', function (Blueprint $table) {
+        Schema::create('races', static function (Blueprint $table) {
             $table->id();
             $table->string('name');
             $table->string('slug')->unique();
@@ -21,13 +20,13 @@ return new class extends Migration
             $table->foreignId('created_by')->constrained('users');
             $table->timestamps();
         });
-        Schema::create('race_user', function (Blueprint $table) {
+        Schema::create('race_user', static function (Blueprint $table) {
             $table->foreignId('race_id')->constrained()->cascadeOnDelete();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->timestamps();
             $table->primary(['race_id', 'user_id']);
         });
-        Schema::create('athletes', function (Blueprint $table) {
+        Schema::create('athletes', static function (Blueprint $table) {
             $table->id();
             $table->string('first_name');
             $table->string('last_name');
@@ -39,10 +38,10 @@ return new class extends Migration
             $table->json('metadata')->nullable();
             $table->timestamps();
         });
-        Schema::table('users', function (Blueprint $table) {
+        Schema::table('users', static function (Blueprint $table) {
             $table->foreignId('athlete_id')->nullable()->after('role')->unique()->constrained('athletes')->nullOnDelete();
         });
-        Schema::create('entries', function (Blueprint $table) {
+        Schema::create('entries', static function (Blueprint $table) {
             $table->id();
             $table->foreignId('race_id')->constrained()->cascadeOnDelete();
             $table->string('bib_number', 32);
@@ -54,7 +53,7 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['race_id', 'bib_number']);
         });
-        Schema::create('entry_members', function (Blueprint $table) {
+        Schema::create('entry_members', static function (Blueprint $table) {
             $table->id();
             $table->foreignId('entry_id')->constrained()->cascadeOnDelete();
             $table->foreignId('athlete_id')->constrained()->cascadeOnDelete();
@@ -63,7 +62,7 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['entry_id', 'discipline']);
         });
-        Schema::create('checkpoints', function (Blueprint $table) {
+        Schema::create('checkpoints', static function (Blueprint $table) {
             $table->id();
             $table->foreignId('race_id')->constrained()->cascadeOnDelete();
             $table->string('name');
@@ -78,7 +77,7 @@ return new class extends Migration
             $table->unique(['race_id', 'code']);
             $table->unique(['race_id', 'sequence']);
         });
-        Schema::create('timing_records', function (Blueprint $table) {
+        Schema::create('timing_records', static function (Blueprint $table) {
             $table->id();
             $table->uuid('client_uuid')->unique();
             $table->foreignId('race_id')->constrained()->cascadeOnDelete();
@@ -98,7 +97,7 @@ return new class extends Migration
             $table->index(['entry_id', 'checkpoint_id', 'status']);
             $table->index(['race_id', 'recorded_at']);
         });
-        Schema::create('operator_presence', function (Blueprint $table) {
+        Schema::create('operator_presence', static function (Blueprint $table) {
             $table->id();
             $table->uuid('device_uuid');
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
@@ -109,7 +108,7 @@ return new class extends Migration
             $table->timestamps();
             $table->unique(['device_uuid', 'race_id']);
         });
-        Schema::create('import_batches', function (Blueprint $table) {
+        Schema::create('import_batches', static function (Blueprint $table) {
             $table->id();
             $table->uuid('token')->unique();
             $table->foreignId('race_id')->constrained()->cascadeOnDelete();
@@ -133,7 +132,7 @@ return new class extends Migration
         Schema::dropIfExists('checkpoints');
         Schema::dropIfExists('entry_members');
         Schema::dropIfExists('entries');
-        Schema::table('users', fn (Blueprint $table) => $table->dropConstrainedForeignId('athlete_id'));
+        Schema::table('users', static fn (Blueprint $table) => $table->dropConstrainedForeignId('athlete_id'));
         Schema::dropIfExists('athletes');
         Schema::dropIfExists('race_user');
         Schema::dropIfExists('races');

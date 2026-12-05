@@ -21,7 +21,12 @@ use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
-class TimingServiceTest extends TestCase
+/**
+ * @internal
+ *
+ * @coversNothing
+ */
+final class TimingServiceTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -43,13 +48,8 @@ class TimingServiceTest extends TestCase
         return compact('operator', 'race', 'swim', 'bike', 'entry', 'athlete');
     }
 
-    public static function recordingSources(): array
-    {
-        return [['online'], ['offline']];
-    }
-
-    #[DataProvider('recordingSources')]
-    public function test_later_checkpoint_records_immediately_and_skipped_checkpoint_stays_blank(string $source): void
+    #[DataProvider('provideLater_checkpoint_records_immediately_and_skipped_checkpoint_stays_blankCases')]
+    public function testLaterCheckpointRecordsImmediatelyAndSkippedCheckpointStaysBlank(string $source): void
     {
         $data = $this->setupRace();
         CheckpointAssignment::create(['race_id' => $data['race']->id, 'checkpoint_id' => $data['bike']->id, 'user_id' => $data['operator']->id]);
@@ -65,23 +65,28 @@ class TimingServiceTest extends TestCase
         $this->assertDatabaseMissing('timing_records', ['checkpoint_id' => $data['swim']->id]);
         foreach ([app(ResultsService::class)->rows($data['race']), app(ResultsService::class)->live($data['race'])] as $rows) {
             $splits = collect($rows[0]['splits'])->keyBy('checkpoint_id');
-            $this->assertNull($splits[$data['swim']->id]['elapsed_ms']);
-            $this->assertNull($splits[$data['swim']->id]['split_ms']);
-            $this->assertSame($response->json('timing.elapsed_ms'), $splits[$data['bike']->id]['elapsed_ms']);
+            self::assertNull($splits[$data['swim']->id]['elapsed_ms']);
+            self::assertNull($splits[$data['swim']->id]['split_ms']);
+            self::assertSame($response->json('timing.elapsed_ms'), $splits[$data['bike']->id]['elapsed_ms']);
         }
     }
 
-    public function test_record_is_idempotent_by_client_uuid_and_attributes_leg_athlete(): void
+    public static function provideLater_checkpoint_records_immediately_and_skipped_checkpoint_stays_blankCases(): iterable
+    {
+        return [['online'], ['offline']];
+    }
+
+    public function testRecordIsIdempotentByClientUuidAndAttributesLegAthlete(): void
     {
         $data = $this->setupRace();
         $uuid = (string) Str::uuid();
         $first = app(TimingService::class)->record($data['race'], $data['entry'], $data['swim'], $data['operator'], ['client_uuid' => $uuid, 'source' => 'online', 'observed_at' => now()->toISOString()]);
         $second = app(TimingService::class)->record($data['race'], $data['entry'], $data['swim'], $data['operator'], ['client_uuid' => $uuid, 'source' => 'online', 'observed_at' => now()->toISOString()]);
-        $this->assertSame($first->id, $second->id);
-        $this->assertSame($data['athlete']->id, $first->athlete_id);
+        self::assertSame($first->id, $second->id);
+        self::assertSame($data['athlete']->id, $first->athlete_id);
     }
 
-    public function test_same_checkpoint_cannot_be_recorded_twice_with_different_uuid(): void
+    public function testSameCheckpointCannotBeRecordedTwiceWithDifferentUuid(): void
     {
         $data = $this->setupRace();
         app(TimingService::class)->record($data['race'], $data['entry'], $data['swim'], $data['operator'], ['client_uuid' => (string) Str::uuid(), 'source' => 'online', 'observed_at' => now()->toISOString()]);
@@ -89,7 +94,7 @@ class TimingServiceTest extends TestCase
         app(TimingService::class)->record($data['race'], $data['entry'], $data['swim'], $data['operator'], ['client_uuid' => (string) Str::uuid(), 'source' => 'online', 'observed_at' => now()->toISOString()]);
     }
 
-    public function test_manual_correction_voids_previous_timing_and_keeps_audit_history(): void
+    public function testManualCorrectionVoidsPreviousTimingAndKeepsAuditHistory(): void
     {
         $data = $this->setupRace();
         $service = app(TimingService::class);
@@ -108,14 +113,14 @@ class TimingServiceTest extends TestCase
             'Race director verified backup stopwatch.'
         );
 
-        $this->assertSame('voided', $original->fresh()->status->value);
-        $this->assertSame('recorded', $replacement->status->value);
-        $this->assertSame('manual', $replacement->source->value);
-        $this->assertSame(1_500_123, $replacement->elapsed_ms);
+        self::assertSame('voided', $original->fresh()->status->value);
+        self::assertSame('recorded', $replacement->status->value);
+        self::assertSame('manual', $replacement->source->value);
+        self::assertSame(1_500_123, $replacement->elapsed_ms);
         $this->assertDatabaseCount('timing_records', 2);
     }
 
-    public function test_offline_timing_captured_before_finish_can_sync_after_race_is_finished(): void
+    public function testOfflineTimingCapturedBeforeFinishCanSyncAfterRaceIsFinished(): void
     {
         $data = $this->setupRace();
         $capturedAt = now()->subSeconds(10);
@@ -130,11 +135,11 @@ class TimingServiceTest extends TestCase
             'observed_at' => $capturedAt->toISOString(),
         ]);
 
-        $this->assertSame('offline', $timing->source->value);
-        $this->assertSame('recorded', $timing->status->value);
+        self::assertSame('offline', $timing->source->value);
+        self::assertSame('recorded', $timing->status->value);
     }
 
-    public function test_a_request_identifier_cannot_be_reused_for_another_participant(): void
+    public function testARequestIdentifierCannotBeReusedForAnotherParticipant(): void
     {
         $data = $this->setupRace();
         $uuid = (string) Str::uuid();
@@ -144,15 +149,15 @@ class TimingServiceTest extends TestCase
         app(TimingService::class)->record($data['race'], $other, $data['swim'], $data['operator'], ['client_uuid' => $uuid, 'source' => 'online']);
     }
 
-    public function test_disabled_required_checkpoints_do_not_block_progression(): void
+    public function testDisabledRequiredCheckpointsDoNotBlockProgression(): void
     {
         $data = $this->setupRace();
         $data['swim']->update(['is_active' => false]);
         $timing = app(TimingService::class)->record($data['race'], $data['entry'], $data['bike'], $data['operator'], ['client_uuid' => (string) Str::uuid(), 'source' => 'online']);
-        $this->assertSame($data['bike']->id, $timing->checkpoint_id);
+        self::assertSame($data['bike']->id, $timing->checkpoint_id);
     }
 
-    public function test_station_requests_cannot_bypass_clock_checks_with_manual_source(): void
+    public function testStationRequestsCannotBypassClockChecksWithManualSource(): void
     {
         $data = $this->setupRace();
         $this->actingAs($data['operator'])->postJson('/races/'.$data['race']->id.'/timings', [

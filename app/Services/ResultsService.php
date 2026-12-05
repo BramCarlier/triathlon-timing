@@ -23,9 +23,9 @@ class ResultsService
      */
     public function filtered(Race $race, array $filters = []): array
     {
-        $running = $race->started_at && ! $race->finished_at;
+        $running = $race->started_at && !$race->finished_at;
 
-        $rows = collect($this->rows($race))->filter(fn ($row) => (empty($filters['type']) || $row['type'] === $filters['type'])
+        $rows = collect($this->rows($race))->filter(static fn ($row) => (empty($filters['type']) || $row['type'] === $filters['type'])
             && (empty($filters['category']) || $row['category'] === $filters['category'])
             && (empty($filters['status']) || $row['result_status'] === $filters['status'])
         );
@@ -56,7 +56,7 @@ class ResultsService
 
             $row['place'] = null;
             $row['gap_ms'] = null;
-            if ($running && $row['status'] === EntryStatus::Registered->value && $this->latestIndex($row) !== null) {
+            if ($running && $row['status'] === EntryStatus::Registered->value && null !== $this->latestIndex($row)) {
                 $key = $this->progressKey($row);
                 if ($key !== $previousProgress) {
                     $provisional = $index + 1;
@@ -76,23 +76,23 @@ class ResultsService
         return Cache::remember(ResultsCache::key($race, 'live'), now()->addMinutes(10), function () use ($race) {
             $rows = collect($this->rows($race, activeOnly: true))->map(function ($row) use ($race) {
                 $latestIndex = $this->latestIndex($row);
-                $latest = $latestIndex !== null ? $row['splits'][$latestIndex] : null;
+                $latest = null !== $latestIndex ? $row['splits'][$latestIndex] : null;
                 $row['latest_checkpoint'] = $latest['checkpoint'] ?? null;
                 $row['latest_elapsed_ms'] = $latest['elapsed_ms'] ?? null;
                 $row['place'] = null;
                 $row['result_status'] = $row['status'] !== EntryStatus::Registered->value
                     ? strtoupper($row['status'])
                     : ($row['finished'] ? 'FINISHED' : ($race->started_at ? 'IN PROGRESS' : 'Awaiting start'));
-                $row['_rankable'] = $row['status'] === EntryStatus::Registered->value && $latest !== null;
+                $row['_rankable'] = $row['status'] === EntryStatus::Registered->value && null !== $latest;
                 $row['_sort'] = $this->progressKey($row);
 
                 return $row;
-            })->sort(fn ($a, $b) => ($a['_sort'] <=> $b['_sort']) ?: ($a['id'] <=> $b['id']))->values();
+            })->sort(static fn ($a, $b) => ($a['_sort'] <=> $b['_sort']) ?: ($a['id'] <=> $b['id']))->values();
 
             $previous = null;
             $place = null;
 
-            return $this->withCheckpointPlaces($rows->map(function ($row, $index) use (&$previous, &$place) {
+            return $this->withCheckpointPlaces($rows->map(static function ($row, $index) use (&$previous, &$place) {
                 if ($row['_rankable']) {
                     if ($row['_sort'] !== $previous) {
                         $place = $index + 1;
@@ -111,23 +111,24 @@ class ResultsService
     {
         $checkpoints = $race->checkpoints()
             ->where('kind', '!=', CheckpointKind::Start->value)
-            ->when($activeOnly, fn ($q) => $q->where('is_active', true))
-            ->get();
+            ->when($activeOnly, static fn ($q) => $q->where('is_active', true))
+            ->get()
+        ;
 
         $entries = $race->entries()->with([
             'members.athlete',
-            'timings' => fn ($q) => $q->where('status', TimingStatus::Recorded->value)
-                ->when($activeOnly, fn ($q) => $q->whereHas('checkpoint', fn ($q) => $q->where('is_active', true)))
+            'timings' => static fn ($q) => $q->where('status', TimingStatus::Recorded->value)
+                ->when($activeOnly, static fn ($q) => $q->whereHas('checkpoint', static fn ($q) => $q->where('is_active', true)))
                 ->with('checkpoint'),
         ])->get();
 
-        return $entries->map(function ($entry) use ($checkpoints) {
+        return $entries->map(static function ($entry) use ($checkpoints) {
             $byCheckpoint = $entry->timings->keyBy('checkpoint_id');
             $previous = 0;
             $splits = [];
             foreach ($checkpoints as $checkpoint) {
                 $timing = $byCheckpoint->get($checkpoint->id);
-                if (! $timing) {
+                if (!$timing) {
                     $splits[] = ['checkpoint_id' => $checkpoint->id, 'checkpoint' => $checkpoint->name, 'elapsed_ms' => null, 'split_ms' => null];
 
                     continue;
@@ -137,25 +138,26 @@ class ResultsService
             }
 
             $finish = $entry->timings
-                ->filter(fn ($t) => $t->checkpoint?->kind === CheckpointKind::Finish)
+                ->filter(static fn ($t) => CheckpointKind::Finish === $t->checkpoint?->kind)
                 ->sortByDesc('elapsed_ms')
-                ->first();
-            $registered = $entry->status === EntryStatus::Registered;
+                ->first()
+            ;
+            $registered = EntryStatus::Registered === $entry->status;
 
             return [
                 'id' => $entry->id,
                 'status' => $entry->status->value,
-                'result_status' => ! $registered ? $entry->status->resultLabel() : ($finish ? 'FINISHED' : 'IN PROGRESS'),
+                'result_status' => !$registered ? $entry->status->resultLabel() : ($finish ? 'FINISHED' : 'IN PROGRESS'),
                 'bib_number' => $entry->bib_number,
                 'type' => $entry->type->value,
                 'name' => $entry->displayName(),
                 'category' => $entry->category,
-                'members' => $entry->members->map(fn ($member) => ['discipline' => $member->discipline->value, 'name' => $member->athlete->full_name])->values()->all(),
+                'members' => $entry->members->map(static fn ($member) => ['discipline' => $member->discipline->value, 'name' => $member->athlete->full_name])->values()->all(),
                 'splits' => $splits,
                 'total_ms' => $finish?->elapsed_ms,
                 'finished' => (bool) $finish && $registered,
             ];
-        })->sortBy(fn ($row) => $row['finished'] ? ($row['total_ms'] ?? PHP_INT_MAX) : PHP_INT_MAX)->values()->all();
+        })->sortBy(static fn ($row) => $row['finished'] ? ($row['total_ms'] ?? \PHP_INT_MAX) : \PHP_INT_MAX)->values()->all();
     }
 
     /** Organizer-only review; independent of public result filters and rankings. */
@@ -166,21 +168,22 @@ class ResultsService
             ->where('is_active', true)
             ->where('kind', '!=', CheckpointKind::Start->value)
             ->orderBy('sequence')
-            ->get();
+            ->get()
+        ;
         $entries = Entry::query()->where('race_id', $race->id)->orderBy('id')->with(['members.athlete', 'timings'])->get();
 
-        return $entries->map(function (Entry $entry) use ($checkpoints) {
+        return $entries->map(static function (Entry $entry) use ($checkpoints) {
             /** @var Collection<int, TimingRecord> $timings */
             $timings = $entry->timings;
-            $active = $timings->filter(fn (TimingRecord $timing) => $timing->getRawOriginal('status') === TimingStatus::Recorded->value)->keyBy('checkpoint_id');
-            $finished = $checkpoints->contains(fn (Checkpoint $checkpoint) => $checkpoint->getRawOriginal('kind') === CheckpointKind::Finish->value
+            $active = $timings->filter(static fn (TimingRecord $timing) => $timing->getRawOriginal('status') === TimingStatus::Recorded->value)->keyBy('checkpoint_id');
+            $finished = $checkpoints->contains(static fn (Checkpoint $checkpoint) => $checkpoint->getRawOriginal('kind') === CheckpointKind::Finish->value
                 && $active->has($checkpoint->id));
             $missing = [];
             $outOfOrder = [];
             $previous = null;
             foreach ($checkpoints as $checkpoint) {
                 $timing = $active->get($checkpoint->id);
-                if (! $timing) {
+                if (!$timing) {
                     if ($finished && $entry->isRegistered() && $checkpoint->is_required && $checkpoint->getRawOriginal('kind') !== CheckpointKind::Finish->value) {
                         $missing[] = $checkpoint->name;
                     }
@@ -188,13 +191,13 @@ class ResultsService
                     continue;
                 }
 
-                if ($previous !== null && $timing->elapsed_ms < $previous) {
+                if (null !== $previous && $timing->elapsed_ms < $previous) {
                     $outOfOrder[] = $checkpoint->name;
                 }
                 $previous = max($previous ?? 0, $timing->elapsed_ms);
             }
 
-            $corrections = $timings->filter(fn (TimingRecord $timing) => $timing->getRawOriginal('source') === TimingSource::Manual->value
+            $corrections = $timings->filter(static fn (TimingRecord $timing) => $timing->getRawOriginal('source') === TimingSource::Manual->value
                 || $timing->getRawOriginal('status') === TimingStatus::Voided->value)->count();
 
             return [
@@ -206,16 +209,17 @@ class ResultsService
                 'out_of_order' => $outOfOrder,
                 'corrections' => $corrections,
             ];
-        })->filter(fn ($row) => $row['automatic_dnf'] || $row['missing'] || $row['out_of_order'] || $row['corrections'])
+        })->filter(static fn ($row) => $row['automatic_dnf'] || $row['missing'] || $row['out_of_order'] || $row['corrections'])
             ->values()
-            ->all();
+            ->all()
+        ;
     }
 
     private function latestIndex(array $row): ?int
     {
         $latest = null;
         foreach ($row['splits'] as $index => $split) {
-            if ($split['elapsed_ms'] !== null) {
+            if (null !== $split['elapsed_ms']) {
                 $latest = $index;
             }
         }
@@ -227,12 +231,12 @@ class ResultsService
     private function progressKey(array $row): array
     {
         $latestIndex = $this->latestIndex($row);
-        $latestElapsed = $latestIndex !== null ? $row['splits'][$latestIndex]['elapsed_ms'] : null;
+        $latestElapsed = null !== $latestIndex ? $row['splits'][$latestIndex]['elapsed_ms'] : null;
 
         return [
-            $row['status'] !== EntryStatus::Registered->value ? 3 : ($row['finished'] ? 0 : ($latestIndex !== null ? 1 : 2)),
+            $row['status'] !== EntryStatus::Registered->value ? 3 : ($row['finished'] ? 0 : (null !== $latestIndex ? 1 : 2)),
             $row['finished'] ? 0 : -($latestIndex ?? -1),
-            $row['finished'] ? $row['total_ms'] : ($latestElapsed ?? PHP_INT_MAX),
+            $row['finished'] ? $row['total_ms'] : ($latestElapsed ?? \PHP_INT_MAX),
         ];
     }
 
@@ -245,7 +249,7 @@ class ResultsService
                 continue;
             }
             foreach ($row['splits'] as $split) {
-                if ($split['elapsed_ms'] !== null) {
+                if (null !== $split['elapsed_ms']) {
                     $times[$split['checkpoint_id']][$row['id']] = $split['elapsed_ms'];
                 }
             }
@@ -253,12 +257,12 @@ class ResultsService
 
         $places = [];
         foreach ($times as $checkpointId => $checkpointTimes) {
-            asort($checkpointTimes, SORT_NUMERIC);
+            asort($checkpointTimes, \SORT_NUMERIC);
             $position = 0;
             $previous = null;
             $place = null;
             foreach ($checkpointTimes as $entryId => $elapsedMs) {
-                $position++;
+                ++$position;
                 if ($elapsedMs !== $previous) {
                     $place = $position;
                 }
