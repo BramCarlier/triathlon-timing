@@ -21,7 +21,7 @@
     "@fontsource/barlow": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
     "@inertiajs/vue3": "^3.11.0",
-    "@lucide/vue": "^1.91.0",
+    "@lucide/vue": "^1.94.0",
     "laravel-echo": "^2.6.3",
     "pusher-js": "^8.6.0",
     "vue": "^3.5.47"
